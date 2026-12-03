@@ -1064,6 +1064,7 @@ export type Database = {
           name: string
           received_count: number
           source: string
+          tab_assign: Json
           token: string
           updated_at: string
           workspace_id: string
@@ -1081,6 +1082,7 @@ export type Database = {
           name: string
           received_count?: number
           source?: string
+          tab_assign?: Json
           token?: string
           updated_at?: string
           workspace_id: string
@@ -1098,6 +1100,7 @@ export type Database = {
           name?: string
           received_count?: number
           source?: string
+          tab_assign?: Json
           token?: string
           updated_at?: string
           workspace_id?: string

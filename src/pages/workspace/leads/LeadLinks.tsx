@@ -10,11 +10,15 @@ import { nameOf, useMembers } from "../../../lib/members";
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner } from "../../../components/ui";
 import { SOURCES } from "./leadShared";
 import { ROLES, guessRole, norm, prettyHeader, type Role } from "./leadImportParse";
+import { sheetTabsFor } from "./leadOrigins";
+import type { Person } from "../../../lib/members";
 
 type LeadLink = Tables<"lead_links">;
 type LinkEvent = Tables<"lead_link_events">;
 type Assign = "rotation" | "person" | "none";
-type Tab = "setup" | "fields" | "received";
+type Tab = "setup" | "tabs" | "fields" | "received";
+type TabMode = "default" | "rotation" | "team" | "person" | "none";
+type TabRule = { tab: string; mode: Exclude<TabMode, "default">; people: string[] };
 type Tool = "sheet" | "zapier" | "make" | "pabbly";
 
 const FUNCTIONS_URL = `${(import.meta.env.VITE_SUPABASE_URL as string).replace(/\/$/, "")}/functions/v1/lead-link`;
@@ -244,6 +248,7 @@ export default function LeadLinks() {
               link={link}
               canWrite={canWrite}
               assigneeName={nameOf(people, link.assignee)}
+              people={people.filter((p) => p.is_active)}
               onEdit={() => setEditing(link)}
               onChanged={(l, msg) => {
                 setLinks((ls) => (ls ?? []).map((x) => (x.id === l.id ? l : x)));
@@ -284,10 +289,11 @@ export default function LeadLinks() {
 // ---------------------------------------------------------------------------
 // One link: address, actions and the three tabs.
 // ---------------------------------------------------------------------------
-function LinkDetail({ link, canWrite, assigneeName, onEdit, onChanged, onDeleted, onError }: {
+function LinkDetail({ link, canWrite, assigneeName, people, onEdit, onChanged, onDeleted, onError }: {
   link: LeadLink;
   canWrite: boolean;
   assigneeName: string;
+  people: Person[];
   onEdit: () => void;
   onChanged: (l: LeadLink, notice?: string) => void;
   onDeleted: (notice: string) => void;
@@ -369,6 +375,11 @@ function LinkDetail({ link, canWrite, assigneeName, onEdit, onChanged, onDeleted
             <div className="font-semibold text-slate-800">
               {link.assign_mode === "person" ? assigneeName || "One person" : ASSIGN_LABEL[link.assign_mode as Assign]} · {link.source}
             </div>
+            {rulesOf(link).length > 0 && (
+              <button className="text-xs font-medium text-brand-600 hover:underline" onClick={() => setTab("tabs")}>
+                {rulesOf(link).length} Sheet tab{rulesOf(link).length === 1 ? " has its" : "s have their"} own choice
+              </button>
+            )}
           </div>
         </div>
 
@@ -411,18 +422,28 @@ function LinkDetail({ link, canWrite, assigneeName, onEdit, onChanged, onDeleted
       </Card>
 
       <div className="flex gap-1 border-b border-slate-200">
-        {(["setup", "fields", "received"] as Tab[]).map((t) => (
+        {(["setup", "tabs", "fields", "received"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === t ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}
           >
-            {t === "setup" ? "Set up" : t === "fields" ? "Fields" : "Received"}
+            {t === "setup" ? "Set up" : t === "tabs" ? "Who gets each tab" : t === "fields" ? "Fields" : "Received"}
           </button>
         ))}
       </div>
 
       {tab === "setup" && <SetupGuide link={link} url={url} />}
+      {tab === "tabs" && (
+        <TabRulesTab
+          link={link}
+          canWrite={canWrite}
+          people={people}
+          defaultLabel={link.assign_mode === "person" ? assigneeName || "One person" : ASSIGN_LABEL[link.assign_mode as Assign]}
+          onSaved={(l) => onChanged(l, "Saved. New leads from these tabs go to the people you picked.")}
+          onError={onError}
+        />
+      )}
       {tab === "fields" && <FieldsTab link={link} canWrite={canWrite} onSaved={(l) => onChanged(l, "Field matches saved. New leads use them right away.")} onError={onError} />}
       {tab === "received" && <ReceivedTab link={link} />}
     </>
@@ -555,6 +576,190 @@ function SetupGuide({ link, url }: { link: LeadLink; url: string }) {
           Send {"{ \"test\": true }"} to check the connection. Answers 200 with what happened to each lead; 404 wrong key, 410 link off, 429 too many (300 per 10 minutes).
         </p>
       </details>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Who gets each Sheet tab: one script sends many tabs to this link; each tab
+// can follow the link's choice or have its own.
+// ---------------------------------------------------------------------------
+function rulesOf(link: LeadLink): TabRule[] {
+  const raw = Array.isArray(link.tab_assign) ? link.tab_assign : [];
+  return raw.flatMap((r) => {
+    if (!r || typeof r !== "object" || Array.isArray(r)) return [];
+    const o = r as Record<string, Json>;
+    const people = Array.isArray(o.people) ? o.people.filter((x): x is string => typeof x === "string") : [];
+    return typeof o.tab === "string" && typeof o.mode === "string" ? [{ tab: o.tab, mode: o.mode as TabRule["mode"], people }] : [];
+  });
+}
+
+function savedSetupTabs(linkId: string) {
+  try {
+    return parseTabs(localStorage.getItem(`lead-link-tabs:${linkId}`) ?? "");
+  } catch {
+    return [];
+  }
+}
+
+const MODE_LABEL: Record<TabMode, string> = {
+  default: "Same as the link",
+  rotation: "Lead rotation team, by turns",
+  team: "People I pick, by turns",
+  person: "One person",
+  none: "Leave unassigned",
+};
+
+function TabRulesTab({ link, canWrite, people, defaultLabel, onSaved, onError }: {
+  link: LeadLink;
+  canWrite: boolean;
+  people: Person[];
+  defaultLabel: string;
+  onSaved: (l: LeadLink) => void;
+  onError: (m: string) => void;
+}) {
+  const saved = useMemo(() => rulesOf(link), [link]);
+  const [rules, setRules] = useState<Record<string, TabRule>>(() => Object.fromEntries(saved.map((r) => [r.tab.toLowerCase(), r])));
+  const [seen, setSeen] = useState<string[] | null>(null);
+  const [added, setAdded] = useState<string[]>([]);
+  const [newTab, setNewTab] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    sheetTabsFor(link.workspace_id, link.id).then(setSeen);
+  }, [link.workspace_id, link.id]);
+
+  const tabs = useMemo(() => {
+    const all = new Map<string, string>();
+    for (const t of [...(seen ?? []), ...savedSetupTabs(link.id), ...saved.map((r) => r.tab), ...added]) {
+      if (!all.has(t.toLowerCase())) all.set(t.toLowerCase(), t);
+    }
+    return [...all.values()].sort((a, b) => a.localeCompare(b));
+  }, [seen, link.id, saved, added]);
+
+  const clean = (rs: Record<string, TabRule>) =>
+    Object.values(rs)
+      .map((r) => ({ ...r, people: r.mode === "team" || r.mode === "person" ? r.people : [] }))
+      .sort((a, b) => a.tab.localeCompare(b.tab));
+  const changed = JSON.stringify(clean(rules)) !== JSON.stringify(clean(Object.fromEntries(saved.map((r) => [r.tab.toLowerCase(), r]))));
+
+  function setMode(tab: string, mode: TabMode) {
+    setProblem("");
+    setRules((rs) => {
+      const next = { ...rs };
+      if (mode === "default") delete next[tab.toLowerCase()];
+      else next[tab.toLowerCase()] = { tab, mode, people: next[tab.toLowerCase()]?.people ?? [] };
+      return next;
+    });
+  }
+  function setPeople(tab: string, ids: string[]) {
+    setProblem("");
+    setRules((rs) => ({ ...rs, [tab.toLowerCase()]: { ...rs[tab.toLowerCase()], people: ids } }));
+  }
+
+  function addTab() {
+    const t = newTab.trim();
+    if (!t) return;
+    if (!tabs.some((x) => x.toLowerCase() === t.toLowerCase())) setAdded((a) => [...a, t]);
+    setNewTab("");
+  }
+
+  async function save() {
+    const list = clean(rules);
+    const bad = list.find((r) => (r.mode === "person" && r.people.length !== 1) || (r.mode === "team" && r.people.length === 0));
+    if (bad) return setProblem(bad.mode === "person" ? `Pick the person for the tab "${bad.tab}".` : `Tick at least one person for the tab "${bad.tab}".`);
+    setSaving(true);
+    const { data, error } = await supabase.from("lead_links").update({ tab_assign: list }).eq("id", link.id).select("*").single();
+    setSaving(false);
+    if (error || !data) return onError(error?.message ?? "Couldn't save.");
+    onSaved(data);
+  }
+
+  if (!seen) return <Spinner />;
+  const nameFor = (id: string) => people.find((p) => p.user_id === id)?.full_name ?? "Former member";
+
+  return (
+    <Card title="Who gets the leads from each Sheet tab">
+      <p className="mb-3 text-sm text-slate-600">
+        Your sheet script sends every tab to this one link, and each lead remembers its tab. Give a tab its own people here, for example
+        insurance ads to the insurance team. Tabs left on "Same as the link" follow the link's choice: <b>{defaultLabel}</b>.
+      </p>
+      {problem && <div className="mb-3"><Alert>{problem}</Alert></div>}
+      {tabs.length === 0 ? (
+        <Empty>No Sheet tabs yet. They show here once leads come in from your sheet, or add a tab name below.</Empty>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {tabs.map((t) => {
+            const r = rules[t.toLowerCase()];
+            const mode: TabMode = r?.mode ?? "default";
+            return (
+              <div key={t} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
+                <div className="min-w-0 sm:w-56">
+                  <div className="truncate text-sm font-semibold text-slate-800" title={t}>{t}</div>
+                  {seen.includes(t) ? null : <div className="text-xs text-slate-400">No leads from this tab yet</div>}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Select className="sm:max-w-xs" value={mode} disabled={!canWrite} onChange={(e) => setMode(t, e.target.value as TabMode)} aria-label={`Who gets ${t}`}>
+                    {(Object.keys(MODE_LABEL) as TabMode[]).map((m) => (
+                      <option key={m} value={m}>{m === "default" ? `Same as the link (${defaultLabel})` : MODE_LABEL[m]}</option>
+                    ))}
+                  </Select>
+                  {mode === "person" && (
+                    <Select className="sm:max-w-xs" value={r?.people[0] ?? ""} disabled={!canWrite} onChange={(e) => setPeople(t, e.target.value ? [e.target.value] : [])} aria-label={`Person for ${t}`}>
+                      <option value="">Pick a person</option>
+                      {r?.people[0] && !people.some((p) => p.user_id === r.people[0]) && <option value={r.people[0]}>{nameFor(r.people[0])}</option>}
+                      {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}
+                    </Select>
+                  )}
+                  {mode === "team" && (
+                    <div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {people.map((p) => {
+                          const on = r?.people.includes(p.user_id) ?? false;
+                          return (
+                            <label key={p.user_id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${on ? "bg-brand-50 text-brand-700 ring-brand-300" : "bg-white text-slate-600 ring-slate-200"}`}>
+                              <input
+                                type="checkbox"
+                                checked={on}
+                                disabled={!canWrite}
+                                onChange={(e) => setPeople(t, e.target.checked ? [...(r?.people ?? []), p.user_id] : (r?.people ?? []).filter((x) => x !== p.user_id))}
+                              />
+                              {p.full_name}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">Each lead goes to the ticked person who got one longest ago. If they don't contact it in time, it passes to the next ticked person.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {canWrite && (
+        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2">
+            <Input
+              className="sm:w-56"
+              value={newTab}
+              onChange={(e) => setNewTab(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addTab()}
+              placeholder="Add a tab by name"
+              maxLength={100}
+              aria-label="Tab name"
+            />
+            <Button variant="secondary" onClick={addTab} disabled={!newTab.trim()}>Add</Button>
+          </div>
+          <div className="flex justify-end gap-2">
+            {changed && <Button variant="secondary" onClick={() => setRules(Object.fromEntries(saved.map((r) => [r.tab.toLowerCase(), r])))}>Undo changes</Button>}
+            <Button onClick={save} disabled={!changed || saving}>{saving ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-slate-500">Type tab names exactly as they show at the bottom of your sheet (capitals don't matter). Leads already in the CRM keep the person they have.</p>
     </Card>
   );
 }

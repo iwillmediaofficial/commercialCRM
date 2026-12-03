@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 
-export type Origin = { id: string; name: string };
+export type Origin = { id: string; name: string; tabs?: string[] };
 export type Origins = { links: Origin[]; forms: Origin[]; imports: Origin[] };
 export type OriginFields = {
   lead_link_id?: string | null;
