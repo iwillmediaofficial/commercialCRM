@@ -247,8 +247,9 @@ export function TurnIntoTask({
         .insert({ work_item_id: data.id, user_id: assignee, workspace_id: workspace.id, assigned_by: me });
       if (error) return fail(error.message);
     }
-    // Link the note to the task when allowed (writer or admin), and leave a reply for everyone.
-    if (isAdmin || note.author_id === me) {
+    // Link the note to the task when it has no link yet and that's allowed (writer or admin),
+    // and leave a reply for everyone.
+    if (!note.link_type && (isAdmin || note.author_id === me)) {
       await supabase.from("team_notes").update({ link_type: "work_item", link_id: data.id }).eq("id", note.id);
     }
     await supabase.from("team_note_replies").insert({
@@ -286,7 +287,7 @@ export function TurnIntoTask({
         <Field label="Due date (optional)">
           <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
         </Field>
-        <p className="text-xs text-slate-500">The note's text goes into the task description, and a reply on the note says it became a task.</p>
+        <p className="text-xs text-slate-500">The note's text goes into the task description, and a reply on the note says it became a task. A note with no link yet gets linked to the new task.</p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={busy}>{busy ? "Creating…" : "Create task"}</Button>
