@@ -307,7 +307,7 @@ export function NoteCard({
                 x.mine ? "bg-brand-100 font-semibold text-brand-700 ring-1 ring-brand-300" : x.count ? "bg-white/70 text-slate-700 ring-1 ring-slate-900/10 hover:bg-white" : "text-slate-500 hover:bg-white/70"
               }`}
             >
-              <span className={x.count ? "" : "opacity-60 grayscale"}>{x.emoji}</span>
+              <span className={x.count ? "" : "opacity-50"}>{x.emoji}</span>
               {x.count > 0 && x.count}
             </button>
           ))}
@@ -399,10 +399,10 @@ function Replies({ note, replies, people }: { note: TeamNote; replies: NoteReply
               me={perm.me}
               allowAll={perm.isAdmin}
               onSubmit={send}
-              rows={1}
+              rows={2}
               maxLength={MAX_NOTE}
-              placeholder="Write a reply… type @ to mention"
-              className="min-h-[38px] resize-none"
+              placeholder="Reply… (@ to mention)"
+              className="resize-none"
             />
           </div>
           <Button onClick={send} disabled={busy || !text.trim()} className="py-2">

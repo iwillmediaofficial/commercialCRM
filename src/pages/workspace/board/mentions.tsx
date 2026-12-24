@@ -190,7 +190,7 @@ export function MentionInput({
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-slate-800">{o.id === EVERYONE ? "@everyone" : o.name}</span>
-                  {o.sub && <span className="block truncate text-[11px] text-slate-500 capitalize">{o.sub}</span>}
+                  {o.sub && <span className={`block truncate text-[11px] text-slate-500 ${o.id === EVERYONE ? "" : "capitalize"}`}>{o.sub}</span>}
                 </span>
               </button>
             </li>
