@@ -144,7 +144,12 @@ export default function WorkspaceLayout() {
   const support = isPlatformAdmin && (!ctx.role || !!ctx.support);
   const admin = ctx.isAdmin || support;
   const groups: NavGroup[] = [
-    { items: [{ to: "", label: "Dashboard", icon: "dashboard", end: true }] },
+    {
+      items: [
+        { to: "", label: "Dashboard", icon: "dashboard", end: true },
+        { to: "board", label: "Team board", icon: "note" },
+      ],
+    },
     {
       label: "Sales",
       items: [

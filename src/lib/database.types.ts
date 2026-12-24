@@ -1866,6 +1866,147 @@ export type Database = {
           },
         ]
       }
+      team_note_acks: {
+        Row: {
+          acked_at: string
+          note_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          acked_at?: string
+          note_id: string
+          user_id?: string
+          workspace_id: string
+        }
+        Update: {
+          acked_at?: string
+          note_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      team_note_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          note_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          note_id: string
+          user_id?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          note_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      team_note_replies: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          mention_all: boolean
+          mentions: string[]
+          note_id: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          mention_all?: boolean
+          mentions?: string[]
+          note_id: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          mention_all?: boolean
+          mentions?: string[]
+          note_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      team_notes: {
+        Row: {
+          author_id: string | null
+          body: string
+          color: string
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          edited_at: string | null
+          id: string
+          kind: string
+          link_id: string | null
+          link_label: string | null
+          link_type: string | null
+          mention_all: boolean
+          mentions: string[]
+          pinned: boolean
+          pinned_at: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          color?: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          edited_at?: string | null
+          id?: string
+          kind?: string
+          link_id?: string | null
+          link_label?: string | null
+          link_type?: string | null
+          mention_all?: boolean
+          mentions?: string[]
+          pinned?: boolean
+          pinned_at?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          color?: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          edited_at?: string | null
+          id?: string
+          kind?: string
+          link_id?: string | null
+          link_label?: string | null
+          link_type?: string | null
+          mention_all?: boolean
+          mentions?: string[]
+          pinned?: boolean
+          pinned_at?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       time_entries: {
         Row: {
           client_id: string | null

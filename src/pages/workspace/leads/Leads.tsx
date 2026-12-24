@@ -88,6 +88,8 @@ function LeadsPage() {
   }, [setParams]);
   // One lead view for Board, List, search and alerts: a side drawer with Follow up / Details / Timeline tabs.
   const [opened, setOpened] = useState<{ id: string; tab: LeadTab } | null>(null);
+  // A lead opened by link that isn't on the loaded page (older leads, other filters).
+  const [linkedLead, setLinkedLead] = useState<Lead | null>(null);
   const questions = useLeadQuestions(workspace.id);
   const [editing, setEditing] = useState<Lead | "new" | null>(null);
   const [converting, setConverting] = useState<Lead | null>(null);
@@ -221,15 +223,22 @@ function LeadsPage() {
   useEffect(() => {
     if ((!openId && !wantsNew) || !leads) return;
     const l = openId ? leads.find((x) => x.id === openId) : null;
-    if (l) setOpened({ id: l.id, tab: openTab === "details" || openTab === "timeline" ? openTab : "followup" });
-    else if (wantsNew && canWrite) setEditing("new");
+    const tab: LeadTab = openTab === "details" || openTab === "timeline" ? openTab : "followup";
+    if (l) setOpened({ id: l.id, tab });
+    else if (openId) {
+      supabase.from("leads").select("*").eq("workspace_id", workspace.id).eq("id", openId).maybeSingle().then(({ data }) => {
+        if (!data) return;
+        setLinkedLead(data as Lead);
+        setOpened({ id: data.id, tab });
+      });
+    } else if (wantsNew && canWrite) setEditing("new");
     setParams((p) => {
       p.delete("open");
       p.delete("tab");
       p.delete("new");
       return p;
     }, { replace: true });
-  }, [openId, openTab, wantsNew, leads, canWrite, setParams]);
+  }, [openId, openTab, wantsNew, leads, canWrite, setParams, workspace.id]);
 
   function switchView(v: View) {
     setView(v);
@@ -620,7 +629,7 @@ function LeadsPage() {
       )}
 
       {opened && (() => {
-        const lead = leads?.find((x) => x.id === opened.id) ?? null;
+        const lead = leads?.find((x) => x.id === opened.id) ?? (linkedLead?.id === opened.id ? linkedLead : null);
         const close = () => setOpened(null);
         const setTab = (t: LeadTab) => setOpened((o) => (o ? { ...o, tab: t } : o));
         return (
