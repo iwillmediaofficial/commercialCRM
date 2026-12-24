@@ -6,9 +6,12 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com; media-src 'self' blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 
-# Built files have a content hash in their name, so they never change.
+# Built files have a content hash in their name, but they are NOT marked
+# "immutable": while a new version is going live, a file that isn't there yet
+# gets the app page (HTML) instead, and a year-long cache would keep that
+# broken copy in the browser. Browsers re-check with a quick 304 instead.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # The service worker and app manifest must never be cached, so updates reach
 # installed apps on the next open.

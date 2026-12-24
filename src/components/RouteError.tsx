@@ -2,6 +2,21 @@ import { useEffect } from "react";
 import { Link, isRouteErrorResponse, useRouteError } from "react-router";
 import { reportError } from "../lib/errors";
 
+// The browser may have kept a broken copy of the missing file (the app page
+// served in its place during an update). Fetch it again from the server so the
+// cache holds the real file, then reload.
+async function reloadFresh(detail: string) {
+  const urls = new Set<string>();
+  const failed = detail.match(/https?:\/\/\S+?\.js/)?.[0];
+  if (failed) urls.add(failed);
+  // Files it depends on may have been kept broken too.
+  for (const e of performance.getEntriesByType("resource")) {
+    if (/\/assets\/[^/]+\.js$/.test(e.name) && e.name.startsWith(location.origin)) urls.add(e.name);
+  }
+  await Promise.allSettled([...urls].map((u) => fetch(u, { cache: "reload" })));
+  window.location.reload();
+}
+
 // Shown instead of a blank crash page when a screen fails.
 export default function RouteError() {
   const error = useRouteError();
@@ -21,7 +36,7 @@ export default function RouteError() {
         const last = Number(sessionStorage.getItem("reloaded-for-update")) || 0;
         if (Date.now() - last > 15_000) {
           sessionStorage.setItem("reloaded-for-update", String(Date.now()));
-          window.location.reload();
+          reloadFresh(detail);
           return;
         }
       } catch {
@@ -40,7 +55,7 @@ export default function RouteError() {
           <p className="text-sm text-slate-600">Reload the page to get the latest version. Your data is safe.</p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => reloadFresh(detail)}
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             Reload page
