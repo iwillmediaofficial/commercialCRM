@@ -256,7 +256,13 @@ export function NoteCard({
   }
 
   const actions = [
-    perm.canEdit(note) && { label: "Edit", run: () => onEdit(note) },
+    perm.canEdit(note) && {
+      label: "Edit",
+      run: () => {
+        setMenu(false);
+        onEdit(note);
+      },
+    },
     perm.canPin && { label: note.pinned ? "Unpin" : "Pin to top", run: () => change({ pinned: !note.pinned }) },
     hasModule("work") && note.link_type !== "work_item" && (perm.canAdminWork || perm.canAddOwnWork(people)) && {
       label: "Turn into task",
