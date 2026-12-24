@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { stateOf } from "./assets/records";
+import { DashboardBoard } from "./board/notes";
 import { Link } from "react-router";
 import { supabase, type Tables } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -308,6 +309,8 @@ export default function Dashboard() {
         {(kpis ?? []).map((k) => <KpiCard key={k.label} k={k} />)}
         {!kpis && Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[148px] animate-pulse rounded-2xl bg-white ring-1 ring-slate-200/70" />)}
       </div>
+
+      <DashboardBoard people={people} />
 
       {showMoney && (
         <div className="grid gap-4 lg:grid-cols-3">

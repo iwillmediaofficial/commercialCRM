@@ -1866,6 +1866,54 @@ export type Database = {
           },
         ]
       }
+      team_notes: {
+        Row: {
+          author_id: string | null
+          body: string
+          color: string
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          edited_at: string | null
+          id: string
+          kind: string
+          pinned: boolean
+          pinned_at: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          color?: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          edited_at?: string | null
+          id?: string
+          kind?: string
+          pinned?: boolean
+          pinned_at?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          color?: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          edited_at?: string | null
+          id?: string
+          kind?: string
+          pinned?: boolean
+          pinned_at?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       time_entries: {
         Row: {
           client_id: string | null
