@@ -42,8 +42,9 @@ export function isRecentOrOpen(n: TeamNote) {
   return !n.done_at || Date.now() - new Date(n.done_at).getTime() < DONE_DAYS * 86_400_000;
 }
 
-// Pinned first (newest pin on top), then newest first.
+// Open before done, pinned first (newest pin on top), then newest first.
 export function sortNotes(a: TeamNote, b: TeamNote) {
+  if (!a.done_at !== !b.done_at) return a.done_at ? 1 : -1;
   if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
   if (a.pinned && b.pinned) return (b.pinned_at ?? "").localeCompare(a.pinned_at ?? "");
   return b.created_at.localeCompare(a.created_at);
@@ -63,10 +64,31 @@ export function useTeamNotes(workspaceId: string) {
   }, [workspaceId]);
   useEffect(() => {
     load();
+    // Your own changes show at once, without waiting for the live update.
+    window.addEventListener(CHANGED, load);
+    return () => window.removeEventListener(CHANGED, load);
   }, [load]);
   useLiveTable("team_notes", `workspace_id=eq.${workspaceId}`, load);
+  // Deletes can't be filtered by company, so listen to all and reload.
+  useEffect(() => {
+    let t: number | undefined;
+    const ch = supabase
+      .channel(`team-notes-deletes:${workspaceId}`)
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "team_notes" }, () => {
+        window.clearTimeout(t);
+        t = window.setTimeout(load, 400);
+      })
+      .subscribe();
+    return () => {
+      window.clearTimeout(t);
+      supabase.removeChannel(ch);
+    };
+  }, [workspaceId, load]);
   return { notes, reload: load };
 }
+
+const CHANGED = "team-notes-changed";
+const notifyChanged = () => window.dispatchEvent(new Event(CHANGED));
 
 // What the signed-in person may do with a note.
 export function useNotePermissions() {
@@ -134,12 +156,14 @@ export function NoteCard({
     setError("");
     const { error } = await supabase.from("team_notes").update(patch).eq("id", note.id);
     if (error) setError(error.message);
+    else notifyChanged();
   }
   async function remove() {
     setMenu(false);
     if (!window.confirm("Delete this note? This can't be undone.")) return;
     const { error } = await supabase.from("team_notes").delete().eq("id", note.id);
     if (error) setError(error.message);
+    else notifyChanged();
   }
 
   const actions = [
@@ -237,6 +261,7 @@ export function NoteEditor({ note, onClose }: { note: TeamNote | null; onClose: 
       : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned });
     setBusy(false);
     if (res.error) return setError(res.error.message);
+    notifyChanged();
     onClose();
   }
 
