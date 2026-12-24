@@ -31,7 +31,7 @@ export default function TeamBoard() {
   const { workspace, canWrite } = useWorkspace();
   const people = useMembers(workspace.id);
   const { me } = useNotePermissions();
-  const { notes, replies, reactions } = useTeamNotes(workspace.id);
+  const { notes, replies, reactions, acks } = useTeamNotes(workspace.id);
   const [params, setParams] = useSearchParams();
   const focusId = params.get("note");
   const [filter, setFilter] = useState<Filter>(() => (FILTERS.some(([f]) => f === params.get("filter")) ? (params.get("filter") as Filter) : "all"));
@@ -133,6 +133,7 @@ export default function TeamBoard() {
               people={people}
               replies={replies[n.id]}
               reactions={reactions[n.id]}
+              acks={acks[n.id]}
               onEdit={setEditing}
               focused={n.id === focusId}
             />

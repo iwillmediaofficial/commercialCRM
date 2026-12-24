@@ -1866,6 +1866,27 @@ export type Database = {
           },
         ]
       }
+      team_note_acks: {
+        Row: {
+          acked_at: string
+          note_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          acked_at?: string
+          note_id: string
+          user_id?: string
+          workspace_id: string
+        }
+        Update: {
+          acked_at?: string
+          note_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       team_note_reactions: {
         Row: {
           created_at: string
@@ -1934,6 +1955,9 @@ export type Database = {
           edited_at: string | null
           id: string
           kind: string
+          link_id: string | null
+          link_label: string | null
+          link_type: string | null
           mention_all: boolean
           mentions: string[]
           pinned: boolean
@@ -1951,6 +1975,9 @@ export type Database = {
           edited_at?: string | null
           id?: string
           kind?: string
+          link_id?: string | null
+          link_label?: string | null
+          link_type?: string | null
           mention_all?: boolean
           mentions?: string[]
           pinned?: boolean
@@ -1968,6 +1995,9 @@ export type Database = {
           edited_at?: string | null
           id?: string
           kind?: string
+          link_id?: string | null
+          link_label?: string | null
+          link_type?: string | null
           mention_all?: boolean
           mentions?: string[]
           pinned?: boolean

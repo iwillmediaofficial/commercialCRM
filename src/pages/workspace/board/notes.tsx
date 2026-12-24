@@ -9,10 +9,19 @@ import { Avatar } from "../../../components/AppShell";
 import { Icon } from "../../../components/icons";
 import { Alert, Button, Modal } from "../../../components/ui";
 import { MentionInput, RichText, findMentions } from "./mentions";
+import { AnnouncementBar, LinkChip, LinkPicker, TurnIntoTask, type PickedLink } from "./extras";
 
 export type TeamNote = Tables<"team_notes">;
 export type NoteReply = Tables<"team_note_replies">;
 export type NoteReaction = Tables<"team_note_reactions">;
+export type NoteAck = Tables<"team_note_acks">;
+export type LinkType = "lead" | "client" | "work_item";
+
+export const LINKS: Record<LinkType, { label: string; path: string }> = {
+  lead: { label: "Lead", path: "leads" },
+  client: { label: "Client", path: "clients" },
+  work_item: { label: "Task", path: "work" },
+};
 
 export const REACTIONS: [string, string, string][] = [
   ["like", "👍", "Like"],
@@ -44,6 +53,8 @@ export const KINDS: Record<NoteKind, { label: string; tone: string }> = {
 };
 // Kinds anyone can pick when writing a note.
 export const PICKABLE: NoteKind[] = ["remark", "idea", "update", "shoutout"];
+// Owner and admins can also post announcements.
+export const ADMIN_KINDS: NoteKind[] = [...PICKABLE, "announcement"];
 
 const colorOf = (n: TeamNote) => COLORS[(n.color as NoteColor) in COLORS ? (n.color as NoteColor) : "yellow"];
 const kindOf = (n: TeamNote) => KINDS[(n.kind as NoteKind) in KINDS ? (n.kind as NoteKind) : "remark"];
@@ -52,9 +63,11 @@ export function isRecentOrOpen(n: TeamNote) {
   return !n.done_at || Date.now() - new Date(n.done_at).getTime() < DONE_DAYS * 86_400_000;
 }
 
-// Open before done, pinned first (newest pin on top), then newest first.
+// Open before done, announcements and pinned first (newest on top), then newest first.
 export function sortNotes(a: TeamNote, b: TeamNote) {
   if (!a.done_at !== !b.done_at) return a.done_at ? 1 : -1;
+  const aa = a.kind === "announcement", ba = b.kind === "announcement";
+  if (aa !== ba) return aa ? -1 : 1;
   if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
   if (a.pinned && b.pinned) return (b.pinned_at ?? "").localeCompare(a.pinned_at ?? "");
   return b.created_at.localeCompare(a.created_at);
@@ -65,12 +78,15 @@ export function useTeamNotes(workspaceId: string) {
   const [notes, setNotes] = useState<TeamNote[] | null>(null);
   const [replies, setReplies] = useState<Record<string, NoteReply[]>>({});
   const [reactions, setReactions] = useState<Record<string, NoteReaction[]>>({});
+  const [acks, setAcks] = useState<Record<string, NoteAck[]>>({});
   const load = useCallback(async () => {
-    const [n, r, x] = await Promise.all([
+    const [n, r, x, a] = await Promise.all([
       supabase.from("team_notes").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(500),
       supabase.from("team_note_replies").select("*").eq("workspace_id", workspaceId).order("created_at").limit(3000),
       supabase.from("team_note_reactions").select("*").eq("workspace_id", workspaceId).order("created_at").limit(5000),
+      supabase.from("team_note_acks").select("*").eq("workspace_id", workspaceId).order("acked_at").limit(5000),
     ]);
+    setAcks(group(a.data ?? []));
     setReplies(group(r.data ?? []));
     setReactions(group(x.data ?? []));
     setNotes(n.data ?? []);
@@ -81,7 +97,7 @@ export function useTeamNotes(workspaceId: string) {
     window.addEventListener(CHANGED, load);
     return () => window.removeEventListener(CHANGED, load);
   }, [load]);
-  useLiveTable(["team_notes", "team_note_replies", "team_note_reactions"], `workspace_id=eq.${workspaceId}`, load);
+  useLiveTable(["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks"], `workspace_id=eq.${workspaceId}`, load);
   // Deletes can't be filtered by company, so listen to all and reload.
   useEffect(() => {
     let t: number | undefined;
@@ -90,7 +106,7 @@ export function useTeamNotes(workspaceId: string) {
       t = window.setTimeout(load, 400);
     };
     const ch = supabase.channel(`team-notes-deletes:${workspaceId}`);
-    for (const table of ["team_notes", "team_note_replies", "team_note_reactions"]) {
+    for (const table of ["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks"]) {
       ch.on("postgres_changes", { event: "DELETE", schema: "public", table }, fire);
     }
     ch.subscribe();
@@ -99,7 +115,7 @@ export function useTeamNotes(workspaceId: string) {
       supabase.removeChannel(ch);
     };
   }, [workspaceId, load]);
-  return { notes, replies, reactions, reload: load };
+  return { notes, replies, reactions, acks, reload: load };
 }
 
 function group<T extends { note_id: string }>(rows: T[]) {
@@ -122,12 +138,15 @@ export const notifyChanged = () => window.dispatchEvent(new Event(CHANGED));
 // What the signed-in person may do with a note.
 export function useNotePermissions() {
   const { session } = useAuth();
-  const { isAdmin, canWrite } = useWorkspace();
+  const { isAdmin, canWrite, hasModule } = useWorkspace();
   const me = session?.user.id ?? null;
   return {
     me,
     isAdmin,
     canWrite,
+    canAdminWork: canWrite && isAdmin && hasModule("work"),
+    // Staff with "Can add own work" may turn notes into tasks for themselves.
+    canAddOwnWork: (people: Person[]) => canWrite && hasModule("work") && !!people.find((p) => p.user_id === me)?.can_add_own_work,
     canEdit: (n: TeamNote) => canWrite && n.author_id === me,
     canManage: (n: TeamNote) => canWrite && (n.author_id === me || isAdmin),
     canPin: canWrite && isAdmin,
@@ -156,6 +175,7 @@ export function NoteCard({
   people,
   replies = [],
   reactions = [],
+  acks = [],
   onEdit,
   compact,
   focused,
@@ -164,12 +184,15 @@ export function NoteCard({
   people: Person[];
   replies?: NoteReply[];
   reactions?: NoteReaction[];
+  acks?: NoteAck[];
   onEdit: (n: TeamNote) => void;
   compact?: boolean; // Dashboard: shorter text, replies open on the board
   focused?: boolean; // Opened from an alert: highlight and show replies
 }) {
   const perm = useNotePermissions();
+  const { hasModule } = useWorkspace();
   const [menu, setMenu] = useState(false);
+  const [toTask, setToTask] = useState(false);
   const [open, setOpen] = useState(!!focused);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -219,6 +242,13 @@ export function NoteCard({
   const actions = [
     perm.canEdit(note) && { label: "Edit", run: () => onEdit(note) },
     perm.canPin && { label: note.pinned ? "Unpin" : "Pin to top", run: () => change({ pinned: !note.pinned }) },
+    hasModule("work") && note.link_type !== "work_item" && (perm.canAdminWork || perm.canAddOwnWork(people)) && {
+      label: "Turn into task",
+      run: () => {
+        setMenu(false);
+        setToTask(true);
+      },
+    },
     perm.canManage(note) && {
       label: done ? "Reopen" : "Mark done",
       run: () => change({ done_at: done ? null : new Date().toISOString() }),
@@ -235,7 +265,7 @@ export function NoteCard({
   return (
     <article
       id={`note-${note.id}`}
-      className={`relative flex h-full flex-col rounded-xl p-4 shadow-sm ring-1 transition ${c.card} ${done ? "opacity-70" : ""} ${focused ? "ring-2 ring-brand-500" : ""}`}
+      className={`relative flex h-full flex-col rounded-xl p-4 shadow-sm ring-1 transition ${c.card} ${done ? "opacity-70" : ""} ${focused ? "ring-2 ring-brand-500" : ""} ${note.kind === "announcement" && !done ? "border-l-4 border-brand-500" : ""}`}
     >
       <div className="flex items-start gap-2">
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.tone}`}>{k.label}</span>
@@ -278,6 +308,9 @@ export function NoteCard({
       <p className={`mt-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800 ${compact ? "line-clamp-6" : ""} ${done ? "line-through decoration-slate-400" : ""}`}>
         <RichText text={note.body} people={people} />
       </p>
+
+      <LinkChip note={note} />
+      <AnnouncementBar note={note} acks={acks} people={people} me={perm.me} isAdmin={perm.isAdmin} canWrite={perm.canWrite} />
 
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
 
@@ -328,6 +361,7 @@ export function NoteCard({
       </div>
 
       {open && !compact && <Replies note={note} replies={replies} people={people} />}
+      {toTask && <TurnIntoTask note={note} people={people} me={perm.me} isAdmin={perm.canAdminWork} onClose={() => setToTask(false)} />}
     </article>
   );
 }
@@ -422,9 +456,13 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
   const [color, setColor] = useState<NoteColor>((note?.color as NoteColor) ?? "yellow");
   const [kind, setKind] = useState<NoteKind>((note?.kind as NoteKind) ?? "remark");
   const [pinned, setPinned] = useState(note?.pinned ?? false);
+  const [link, setLink] = useState<PickedLink | null>(
+    note?.link_type && note.link_id ? { type: note.link_type as LinkType, id: note.link_id, label: note.link_label ?? "" } : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const kinds = note && !PICKABLE.includes(note.kind as NoteKind) ? [...PICKABLE, note.kind as NoteKind] : PICKABLE;
+  const base = perm.isAdmin ? ADMIN_KINDS : PICKABLE;
+  const kinds = note && !base.includes(note.kind as NoteKind) ? [...base, note.kind as NoteKind] : base;
   const found = findMentions(body, people, perm.isAdmin);
   const tagged = found.mention_all ? ["everyone"] : found.mentions.map((id) => nameOf(people, id));
 
@@ -434,9 +472,10 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
     setBusy(true);
     setError("");
     const m = findMentions(text, people, perm.isAdmin);
+    const linked = { link_type: link?.type ?? null, link_id: link?.id ?? null };
     const res = note
-      ? await supabase.from("team_notes").update({ body: text, color, kind, ...m }).eq("id", note.id)
-      : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned, ...m });
+      ? await supabase.from("team_notes").update({ body: text, color, kind, ...m, ...linked }).eq("id", note.id)
+      : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned, ...m, ...linked });
     setBusy(false);
     if (res.error) return setError(res.error.message);
     notifyChanged();
@@ -485,6 +524,15 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
           </div>
         </div>
 
+        {kind === "announcement" && (
+          <p className="-mt-2 text-xs text-slate-500">Everyone gets an alert, and the board shows who has tapped "Got it".</p>
+        )}
+
+        <div>
+          <div className="mb-1.5 text-sm font-medium text-slate-700">Link a lead, client or task</div>
+          <LinkPicker value={link} onChange={setLink} />
+        </div>
+
         <div>
           <div className="mb-1.5 text-sm font-medium text-slate-700">Colour</div>
           <div className="flex gap-2">
@@ -521,7 +569,7 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
 export function DashboardBoard({ people }: { people: Person[] }) {
   const { workspace, canWrite } = useWorkspace();
   const { me } = useNotePermissions();
-  const { notes, replies, reactions } = useTeamNotes(workspace.id);
+  const { notes, replies, reactions, acks } = useTeamNotes(workspace.id);
   const [editing, setEditing] = useState<TeamNote | null | "new">(null);
   const open = (notes ?? []).filter((n) => !n.done_at).sort(sortNotes);
   const shown = open.slice(0, 4);
@@ -566,7 +614,7 @@ export function DashboardBoard({ people }: { people: Person[] }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map((n, i) => (
               <div key={n.id} className={i >= 2 ? "hidden sm:block" : ""}>
-                <NoteCard note={n} people={people} replies={replies[n.id]} reactions={reactions[n.id]} onEdit={setEditing} compact />
+                <NoteCard note={n} people={people} replies={replies[n.id]} reactions={reactions[n.id]} acks={acks[n.id]} onEdit={setEditing} compact />
               </div>
             ))}
           </div>
