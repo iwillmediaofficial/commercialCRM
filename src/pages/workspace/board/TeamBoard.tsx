@@ -16,14 +16,16 @@ import {
   useTeamNotes,
   type TeamNote,
 } from "./notes";
+import { ShoutoutWall } from "./polls";
 
-type Filter = "all" | "mentions" | "mine" | "pinned" | "ideas" | "done";
+type Filter = "all" | "mentions" | "mine" | "pinned" | "ideas" | "polls" | "done";
 const FILTERS: [Filter, string][] = [
   ["all", "All"],
   ["mentions", "Mentions me"],
   ["mine", "Mine"],
   ["pinned", "Pinned"],
   ["ideas", "Ideas"],
+  ["polls", "Polls"],
   ["done", "Done"],
 ];
 
@@ -31,7 +33,7 @@ export default function TeamBoard() {
   const { workspace, canWrite } = useWorkspace();
   const people = useMembers(workspace.id);
   const { me } = useNotePermissions();
-  const { notes, replies, reactions, acks } = useTeamNotes(workspace.id);
+  const { notes, replies, reactions, acks, votes, views } = useTeamNotes(workspace.id);
   const [params, setParams] = useSearchParams();
   const focusId = params.get("note");
   const [filter, setFilter] = useState<Filter>(() => (FILTERS.some(([f]) => f === params.get("filter")) ? (params.get("filter") as Filter) : "all"));
@@ -63,6 +65,7 @@ export default function TeamBoard() {
           case "mine": return n.author_id === me && isRecentOrOpen(n);
           case "pinned": return n.pinned && !n.done_at;
           case "ideas": return n.kind === "idea" && isRecentOrOpen(n);
+          case "polls": return n.kind === "poll" && isRecentOrOpen(n);
           case "done": return !!n.done_at;
         }
       })
@@ -93,6 +96,8 @@ export default function TeamBoard() {
           </Button>
         )}
       </div>
+
+      <ShoutoutWall notes={notes ?? []} people={people} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-0.5 text-sm font-semibold">
@@ -134,6 +139,8 @@ export default function TeamBoard() {
               replies={replies[n.id]}
               reactions={reactions[n.id]}
               acks={acks[n.id]}
+              votes={votes[n.id]}
+              views={views[n.id]}
               onEdit={setEditing}
               focused={n.id === focusId}
             />

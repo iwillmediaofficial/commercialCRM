@@ -7,9 +7,10 @@ import { useLiveTable } from "../../../lib/realtime";
 import { nameOf, type Person } from "../../../lib/members";
 import { Avatar } from "../../../components/AppShell";
 import { Icon } from "../../../components/icons";
-import { Alert, Button, Modal } from "../../../components/ui";
+import { Alert, Button, Input, Modal } from "../../../components/ui";
 import { MentionInput, RichText, findMentions } from "./mentions";
 import { AnnouncementBar, LinkChip, LinkPicker, TurnIntoTask, type PickedLink } from "./extras";
+import { PollBlock, PollFields, SeenBy, todayIST, toLocalInput, untilLabel, useMarkSeen, type NoteVote, type NoteView } from "./polls";
 
 export type TeamNote = Tables<"team_notes">;
 export type NoteReply = Tables<"team_note_replies">;
@@ -30,7 +31,7 @@ export const REACTIONS: [string, string, string][] = [
   ["heart", "❤️", "Love it"],
 ];
 export type NoteColor = "yellow" | "green" | "blue" | "pink" | "orange";
-export type NoteKind = "remark" | "idea" | "update" | "shoutout" | "announcement";
+export type NoteKind = "remark" | "idea" | "update" | "shoutout" | "announcement" | "poll";
 
 export const MAX_NOTE = 500;
 // Done notes stay on the board (faded) for this long, then only show under Done.
@@ -48,11 +49,12 @@ export const KINDS: Record<NoteKind, { label: string; tone: string }> = {
   remark: { label: "Remark", tone: "bg-slate-900/5 text-slate-700" },
   idea: { label: "Idea", tone: "bg-violet-100 text-violet-700" },
   update: { label: "Update", tone: "bg-sky-100 text-sky-700" },
-  shoutout: { label: "Shout-out", tone: "bg-amber-100 text-amber-800" },
+  shoutout: { label: "★ Shout-out", tone: "bg-amber-100 text-amber-800" },
   announcement: { label: "Announcement", tone: "bg-brand-100 text-brand-700" },
+  poll: { label: "Poll", tone: "bg-teal-100 text-teal-800" },
 };
 // Kinds anyone can pick when writing a note.
-export const PICKABLE: NoteKind[] = ["remark", "idea", "update", "shoutout"];
+export const PICKABLE: NoteKind[] = ["remark", "idea", "update", "shoutout", "poll"];
 // Owner and admins can also post announcements.
 export const ADMIN_KINDS: NoteKind[] = [...PICKABLE, "announcement"];
 
@@ -79,13 +81,20 @@ export function useTeamNotes(workspaceId: string) {
   const [replies, setReplies] = useState<Record<string, NoteReply[]>>({});
   const [reactions, setReactions] = useState<Record<string, NoteReaction[]>>({});
   const [acks, setAcks] = useState<Record<string, NoteAck[]>>({});
+  const [votes, setVotes] = useState<Record<string, NoteVote[]>>({});
+  const [views, setViews] = useState<Record<string, NoteView[]>>({});
   const load = useCallback(async () => {
-    const [n, r, x, a] = await Promise.all([
+    const [n, r, x, a, v, s] = await Promise.all([
       supabase.from("team_notes").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(500),
       supabase.from("team_note_replies").select("*").eq("workspace_id", workspaceId).order("created_at").limit(3000),
       supabase.from("team_note_reactions").select("*").eq("workspace_id", workspaceId).order("created_at").limit(5000),
       supabase.from("team_note_acks").select("*").eq("workspace_id", workspaceId).order("acked_at").limit(5000),
+      // Only your own votes and views come back, unless you wrote the note or are an admin.
+      supabase.from("team_note_votes").select("*").eq("workspace_id", workspaceId).limit(5000),
+      supabase.from("team_note_views").select("*").eq("workspace_id", workspaceId).limit(10000),
     ]);
+    setVotes(group(v.data ?? []));
+    setViews(group(s.data ?? []));
     setAcks(group(a.data ?? []));
     setReplies(group(r.data ?? []));
     setReactions(group(x.data ?? []));
@@ -97,7 +106,7 @@ export function useTeamNotes(workspaceId: string) {
     window.addEventListener(CHANGED, load);
     return () => window.removeEventListener(CHANGED, load);
   }, [load]);
-  useLiveTable(["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks"], `workspace_id=eq.${workspaceId}`, load);
+  useLiveTable(["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks", "team_note_votes"], `workspace_id=eq.${workspaceId}`, load);
   // Deletes can't be filtered by company, so listen to all and reload.
   useEffect(() => {
     let t: number | undefined;
@@ -106,7 +115,7 @@ export function useTeamNotes(workspaceId: string) {
       t = window.setTimeout(load, 400);
     };
     const ch = supabase.channel(`team-notes-deletes:${workspaceId}`);
-    for (const table of ["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks"]) {
+    for (const table of ["team_notes", "team_note_replies", "team_note_reactions", "team_note_acks", "team_note_votes"]) {
       ch.on("postgres_changes", { event: "DELETE", schema: "public", table }, fire);
     }
     ch.subscribe();
@@ -115,7 +124,7 @@ export function useTeamNotes(workspaceId: string) {
       supabase.removeChannel(ch);
     };
   }, [workspaceId, load]);
-  return { notes, replies, reactions, acks, reload: load };
+  return { notes, replies, reactions, acks, votes, views, reload: load };
 }
 
 function group<T extends { note_id: string }>(rows: T[]) {
@@ -176,6 +185,8 @@ export function NoteCard({
   replies = [],
   reactions = [],
   acks = [],
+  votes = [],
+  views = [],
   onEdit,
   compact,
   focused,
@@ -185,6 +196,8 @@ export function NoteCard({
   replies?: NoteReply[];
   reactions?: NoteReaction[];
   acks?: NoteAck[];
+  votes?: NoteVote[];
+  views?: NoteView[];
   onEdit: (n: TeamNote) => void;
   compact?: boolean; // Dashboard: shorter text, replies open on the board
   focused?: boolean; // Opened from an alert: highlight and show replies
@@ -200,6 +213,9 @@ export function NoteCard({
   const c = colorOf(note);
   const k = kindOf(note);
   const done = !!note.done_at;
+  const box = useRef<HTMLElement>(null);
+  const canSeeWho = perm.isAdmin || note.author_id === perm.me;
+  useMarkSeen(box, note, !perm.me || note.author_id === perm.me || views.some((v) => v.user_id === perm.me));
 
   useEffect(() => {
     if (focused) setOpen(true);
@@ -249,6 +265,15 @@ export function NoteCard({
         setToTask(true);
       },
     },
+    note.kind === "poll" && perm.canManage(note) && !done && {
+      label: note.poll_closed_at || (note.poll_closes_at && new Date(note.poll_closes_at).getTime() <= Date.now()) ? "Reopen poll" : "Close poll",
+      run: () =>
+        change(
+          note.poll_closed_at || note.poll_closes_at
+            ? { poll_closed_at: null, poll_closes_at: null }
+            : { poll_closed_at: new Date().toISOString() },
+        ),
+    },
     perm.canManage(note) && {
       label: done ? "Reopen" : "Mark done",
       run: () => change({ done_at: done ? null : new Date().toISOString() }),
@@ -264,6 +289,7 @@ export function NoteCard({
 
   return (
     <article
+      ref={box}
       id={`note-${note.id}`}
       className={`relative flex h-full flex-col rounded-xl p-4 shadow-sm ring-1 transition ${c.card} ${done ? "opacity-70" : ""} ${focused ? "ring-2 ring-brand-500" : ""} ${note.kind === "announcement" && !done ? "border-l-4 border-brand-500" : ""}`}
     >
@@ -272,6 +298,11 @@ export function NoteCard({
         {note.pinned && (
           <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-600" title="Pinned">
             <Icon name="pin" className="h-3.5 w-3.5" /> Pinned
+          </span>
+        )}
+        {note.show_until && !done && (
+          <span className="text-[11px] font-semibold text-slate-500" title="Moves to Done after this day">
+            Until {untilLabel(note.show_until)}
           </span>
         )}
         {done && (
@@ -309,6 +340,7 @@ export function NoteCard({
         <RichText text={note.body} people={people} />
       </p>
 
+      <PollBlock note={note} votes={votes} people={people} me={perm.me} canWrite={perm.canWrite} canSeeVoters={canSeeWho} onChanged={notifyChanged} />
       <LinkChip note={note} />
       <AnnouncementBar note={note} acks={acks} people={people} me={perm.me} isAdmin={perm.isAdmin} canWrite={perm.canWrite} />
 
@@ -322,7 +354,8 @@ export function NoteCard({
           {note.edited_at && " · edited"}
         </span>
       </div>
-      {done && note.done_by && <p className="mt-1 text-[11px] text-slate-500">Done by {authorName(people, note.done_by)}</p>}
+      {done && <p className="mt-1 text-[11px] text-slate-500">{note.done_by ? `Done by ${authorName(people, note.done_by)}` : note.show_until ? "Moved to Done after its date" : "Done"}</p>}
+      <SeenBy note={note} views={views} people={people} canSeeNames={canSeeWho && !compact} />
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-900/5 pt-2.5">
         {counts
@@ -459,20 +492,43 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
   const [link, setLink] = useState<PickedLink | null>(
     note?.link_type && note.link_id ? { type: note.link_type as LinkType, id: note.link_id, label: note.link_label ?? "" } : null,
   );
+  const [options, setOptions] = useState<string[]>(note?.poll_options ?? ["", ""]);
+  const [closesAt, setClosesAt] = useState(toLocalInput(note?.poll_closes_at ?? null));
+  const [until, setUntil] = useState(note?.show_until ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const base = perm.isAdmin ? ADMIN_KINDS : PICKABLE;
-  const kinds = note && !base.includes(note.kind as NoteKind) ? [...base, note.kind as NoteKind] : base;
+  // A poll stays a poll; other notes can't become one once posted.
+  const kinds: NoteKind[] = note
+    ? note.kind === "poll"
+      ? ["poll"]
+      : [...base.filter((k) => k !== "poll"), ...(base.includes(note.kind as NoteKind) ? [] : [note.kind as NoteKind])]
+    : base;
+  const votesIn = (note?.poll_counts ?? []).reduce((a, b) => a + b, 0) > 0;
   const found = findMentions(body, people, perm.isAdmin);
   const tagged = found.mention_all ? ["everyone"] : found.mentions.map((id) => nameOf(people, id));
 
   async function save() {
     const text = body.trim();
-    if (!text) return setError("Write something first.");
+    if (!text) return setError(kind === "poll" ? "Write your question first." : "Write something first.");
+    const opts = options.map((o) => o.trim()).filter(Boolean);
+    if (kind === "poll") {
+      if (opts.length < 2) return setError("Add at least 2 options.");
+      if (new Set(opts.map((o) => o.toLowerCase())).size !== opts.length) return setError("Each option must be different.");
+      if (closesAt && new Date(closesAt).getTime() <= Date.now() && closesAt !== toLocalInput(note?.poll_closes_at ?? null))
+        return setError("Pick a closing time in the future.");
+    }
     setBusy(true);
     setError("");
     const m = findMentions(text, people, perm.isAdmin);
-    const linked = { link_type: link?.type ?? null, link_id: link?.id ?? null };
+    const linked = {
+      link_type: link?.type ?? null,
+      link_id: link?.id ?? null,
+      show_until: until || null,
+      ...(kind === "poll"
+        ? { ...(votesIn ? {} : { poll_options: opts }), poll_closes_at: closesAt ? new Date(closesAt).toISOString() : null }
+        : {}),
+    };
     const res = note
       ? await supabase.from("team_notes").update({ body: text, color, kind, ...m, ...linked }).eq("id", note.id)
       : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned, ...m, ...linked });
@@ -497,7 +553,7 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
             me={perm.me}
             allowAll={perm.isAdmin}
             onSubmit={save}
-            placeholder="Share a remark, an idea or an update with the team… Type @ to mention someone."
+            placeholder={kind === "poll" ? "Ask the team a question… e.g. Which day suits the team outing?" : "Share a remark, an idea or an update with the team… Type @ to mention someone."}
             className="border-0 bg-white/70 shadow-none"
           />
           <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
@@ -524,6 +580,10 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
           </div>
         </div>
 
+        {kind === "poll" && (
+          <PollFields options={options} onOptions={setOptions} closesAt={closesAt} onClosesAt={setClosesAt} locked={votesIn} />
+        )}
+
         {kind === "announcement" && (
           <p className="-mt-2 text-xs text-slate-500">Everyone gets an alert, and the board shows who has tapped "Got it".</p>
         )}
@@ -531,6 +591,20 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
         <div>
           <div className="mb-1.5 text-sm font-medium text-slate-700">Link a lead, client or task</div>
           <LinkPicker value={link} onChange={setLink} />
+        </div>
+
+        <div>
+          <label htmlFor="note-until" className="mb-1.5 block text-sm font-medium text-slate-700">
+            Show until <span className="font-normal text-slate-500">(optional, moves to Done after this day)</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <Input id="note-until" type="date" value={until} min={todayIST()} onChange={(e) => setUntil(e.target.value)} className="sm:w-48" />
+            {until && (
+              <button type="button" onClick={() => setUntil("")} className="text-sm text-slate-500 hover:underline">
+                Clear
+              </button>
+            )}
+          </div>
         </div>
 
         <div>
@@ -569,7 +643,7 @@ export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; p
 export function DashboardBoard({ people }: { people: Person[] }) {
   const { workspace, canWrite } = useWorkspace();
   const { me } = useNotePermissions();
-  const { notes, replies, reactions, acks } = useTeamNotes(workspace.id);
+  const { notes, replies, reactions, acks, votes, views } = useTeamNotes(workspace.id);
   const [editing, setEditing] = useState<TeamNote | null | "new">(null);
   const open = (notes ?? []).filter((n) => !n.done_at).sort(sortNotes);
   const shown = open.slice(0, 4);
@@ -614,7 +688,7 @@ export function DashboardBoard({ people }: { people: Person[] }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map((n, i) => (
               <div key={n.id} className={i >= 2 ? "hidden sm:block" : ""}>
-                <NoteCard note={n} people={people} replies={replies[n.id]} reactions={reactions[n.id]} acks={acks[n.id]} onEdit={setEditing} compact />
+                <NoteCard note={n} people={people} replies={replies[n.id]} reactions={reactions[n.id]} acks={acks[n.id]} votes={votes[n.id]} views={views[n.id]} onEdit={setEditing} compact />
               </div>
             ))}
           </div>
