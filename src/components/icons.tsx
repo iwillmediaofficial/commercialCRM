@@ -2,6 +2,9 @@
 import type { SVGProps } from "react";
 
 const PATHS = {
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  poll: "M5 20V11M12 20V4M19 20v-6",
+  star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z",
   dashboard: "M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z",
   leads: "M3 5h18l-7 8v5l-4 2v-7z",
   download: "M12 3v12M7 10l5 5 5-5M5 21h14",

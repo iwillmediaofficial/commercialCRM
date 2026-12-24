@@ -1944,6 +1944,51 @@ export type Database = {
         }
         Relationships: []
       }
+      team_note_views: {
+        Row: {
+          note_id: string
+          seen_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          note_id: string
+          seen_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          note_id?: string
+          seen_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      team_note_votes: {
+        Row: {
+          choice: number
+          note_id: string
+          user_id: string
+          voted_at: string
+          workspace_id: string
+        }
+        Insert: {
+          choice: number
+          note_id: string
+          user_id?: string
+          voted_at?: string
+          workspace_id: string
+        }
+        Update: {
+          choice?: number
+          note_id?: string
+          user_id?: string
+          voted_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       team_notes: {
         Row: {
           author_id: string | null
@@ -1962,6 +2007,12 @@ export type Database = {
           mentions: string[]
           pinned: boolean
           pinned_at: string | null
+          poll_closed_at: string | null
+          poll_closes_at: string | null
+          poll_counts: number[] | null
+          poll_options: string[] | null
+          seen_count: number
+          show_until: string | null
           updated_at: string
           workspace_id: string
         }
@@ -1982,6 +2033,12 @@ export type Database = {
           mentions?: string[]
           pinned?: boolean
           pinned_at?: string | null
+          poll_closed_at?: string | null
+          poll_closes_at?: string | null
+          poll_counts?: number[] | null
+          poll_options?: string[] | null
+          seen_count?: number
+          show_until?: string | null
           updated_at?: string
           workspace_id: string
         }
@@ -2002,6 +2059,12 @@ export type Database = {
           mentions?: string[]
           pinned?: boolean
           pinned_at?: string | null
+          poll_closed_at?: string | null
+          poll_closes_at?: string | null
+          poll_counts?: number[] | null
+          poll_options?: string[] | null
+          seen_count?: number
+          show_until?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -2798,6 +2861,10 @@ export type Database = {
       finish_lead_import: {
         Args: { p_import_id: string }
         Returns: Json
+      }
+      mark_notes_seen: {
+        Args: { p_ids: string[] }
+        Returns: undefined
       }
       mark_lead_import_undone: {
         Args: { p_import_id: string; p_removed: number }
