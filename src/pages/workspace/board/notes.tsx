@@ -7,9 +7,19 @@ import { useLiveTable } from "../../../lib/realtime";
 import { nameOf, type Person } from "../../../lib/members";
 import { Avatar } from "../../../components/AppShell";
 import { Icon } from "../../../components/icons";
-import { Alert, Button, Modal, Textarea } from "../../../components/ui";
+import { Alert, Button, Modal } from "../../../components/ui";
+import { MentionInput, RichText, findMentions } from "./mentions";
 
 export type TeamNote = Tables<"team_notes">;
+export type NoteReply = Tables<"team_note_replies">;
+export type NoteReaction = Tables<"team_note_reactions">;
+
+export const REACTIONS: [string, string, string][] = [
+  ["like", "👍", "Like"],
+  ["tick", "✅", "Agree"],
+  ["clap", "👏", "Well done"],
+  ["heart", "❤️", "Love it"],
+];
 export type NoteColor = "yellow" | "green" | "blue" | "pink" | "orange";
 export type NoteKind = "remark" | "idea" | "update" | "shoutout" | "announcement";
 
@@ -53,14 +63,17 @@ export function sortNotes(a: TeamNote, b: TeamNote) {
 // The company's notes, kept up to date live.
 export function useTeamNotes(workspaceId: string) {
   const [notes, setNotes] = useState<TeamNote[] | null>(null);
+  const [replies, setReplies] = useState<Record<string, NoteReply[]>>({});
+  const [reactions, setReactions] = useState<Record<string, NoteReaction[]>>({});
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("team_notes")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false })
-      .limit(500);
-    setNotes(data ?? []);
+    const [n, r, x] = await Promise.all([
+      supabase.from("team_notes").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("team_note_replies").select("*").eq("workspace_id", workspaceId).order("created_at").limit(3000),
+      supabase.from("team_note_reactions").select("*").eq("workspace_id", workspaceId).order("created_at").limit(5000),
+    ]);
+    setReplies(group(r.data ?? []));
+    setReactions(group(x.data ?? []));
+    setNotes(n.data ?? []);
   }, [workspaceId]);
   useEffect(() => {
     load();
@@ -68,27 +81,43 @@ export function useTeamNotes(workspaceId: string) {
     window.addEventListener(CHANGED, load);
     return () => window.removeEventListener(CHANGED, load);
   }, [load]);
-  useLiveTable("team_notes", `workspace_id=eq.${workspaceId}`, load);
+  useLiveTable(["team_notes", "team_note_replies", "team_note_reactions"], `workspace_id=eq.${workspaceId}`, load);
   // Deletes can't be filtered by company, so listen to all and reload.
   useEffect(() => {
     let t: number | undefined;
-    const ch = supabase
-      .channel(`team-notes-deletes:${workspaceId}`)
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "team_notes" }, () => {
-        window.clearTimeout(t);
-        t = window.setTimeout(load, 400);
-      })
-      .subscribe();
+    const fire = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(load, 400);
+    };
+    const ch = supabase.channel(`team-notes-deletes:${workspaceId}`);
+    for (const table of ["team_notes", "team_note_replies", "team_note_reactions"]) {
+      ch.on("postgres_changes", { event: "DELETE", schema: "public", table }, fire);
+    }
+    ch.subscribe();
     return () => {
       window.clearTimeout(t);
       supabase.removeChannel(ch);
     };
   }, [workspaceId, load]);
-  return { notes, reload: load };
+  return { notes, replies, reactions, reload: load };
+}
+
+function group<T extends { note_id: string }>(rows: T[]) {
+  const out: Record<string, T[]> = {};
+  for (const r of rows) (out[r.note_id] ??= []).push(r);
+  return out;
+}
+
+// Does this note (or a reply on it) mention me?
+export function mentionsMe(n: TeamNote, replies: NoteReply[] | undefined, me: string | null) {
+  if (!me) return false;
+  const hit = (x: { mentions: string[]; mention_all: boolean; author_id: string | null }) =>
+    x.author_id !== me && (x.mention_all || x.mentions.includes(me));
+  return hit(n) || (replies ?? []).some(hit);
 }
 
 const CHANGED = "team-notes-changed";
-const notifyChanged = () => window.dispatchEvent(new Event(CHANGED));
+export const notifyChanged = () => window.dispatchEvent(new Event(CHANGED));
 
 // What the signed-in person may do with a note.
 export function useNotePermissions() {
@@ -125,22 +154,33 @@ export function authorName(people: Person[], id: string | null) {
 export function NoteCard({
   note,
   people,
+  replies = [],
+  reactions = [],
   onEdit,
-  clamp,
+  compact,
+  focused,
 }: {
   note: TeamNote;
   people: Person[];
+  replies?: NoteReply[];
+  reactions?: NoteReaction[];
   onEdit: (n: TeamNote) => void;
-  clamp?: boolean;
+  compact?: boolean; // Dashboard: shorter text, replies open on the board
+  focused?: boolean; // Opened from an alert: highlight and show replies
 }) {
   const perm = useNotePermissions();
   const [menu, setMenu] = useState(false);
+  const [open, setOpen] = useState(!!focused);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const who = authorName(people, note.author_id);
   const c = colorOf(note);
   const k = kindOf(note);
   const done = !!note.done_at;
+
+  useEffect(() => {
+    if (focused) setOpen(true);
+  }, [focused]);
 
   useEffect(() => {
     if (!menu) return;
@@ -165,6 +205,16 @@ export function NoteCard({
     if (error) setError(error.message);
     else notifyChanged();
   }
+  async function react(emoji: string) {
+    if (!perm.canWrite || !perm.me) return;
+    setError("");
+    const mine = reactions.some((r) => r.emoji === emoji && r.user_id === perm.me);
+    const { error } = mine
+      ? await supabase.from("team_note_reactions").delete().eq("note_id", note.id).eq("user_id", perm.me).eq("emoji", emoji)
+      : await supabase.from("team_note_reactions").insert({ note_id: note.id, emoji, workspace_id: note.workspace_id, user_id: perm.me });
+    if (error) setError(error.message);
+    else notifyChanged();
+  }
 
   const actions = [
     perm.canEdit(note) && { label: "Edit", run: () => onEdit(note) },
@@ -176,9 +226,16 @@ export function NoteCard({
     perm.canManage(note) && { label: "Delete", run: remove, danger: true },
   ].filter(Boolean) as { label: string; run: () => void; danger?: boolean }[];
 
+  const counts = REACTIONS.map(([key, emoji, label]) => {
+    const rs = reactions.filter((r) => r.emoji === key);
+    return { key, emoji, label, count: rs.length, mine: rs.some((r) => r.user_id === perm.me), names: rs.map((r) => authorName(people, r.user_id)) };
+  });
+  const replyLabel = replies.length ? `${replies.length} repl${replies.length === 1 ? "y" : "ies"}` : "Reply";
+
   return (
     <article
-      className={`relative flex h-full flex-col rounded-xl p-4 shadow-sm ring-1 transition ${c.card} ${done ? "opacity-60" : ""}`}
+      id={`note-${note.id}`}
+      className={`relative flex h-full flex-col rounded-xl p-4 shadow-sm ring-1 transition ${c.card} ${done ? "opacity-70" : ""} ${focused ? "ring-2 ring-brand-500" : ""}`}
     >
       <div className="flex items-start gap-2">
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k.tone}`}>{k.label}</span>
@@ -218,8 +275,8 @@ export function NoteCard({
         )}
       </div>
 
-      <p className={`mt-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800 ${clamp ? "line-clamp-6" : ""} ${done ? "line-through decoration-slate-400" : ""}`}>
-        {note.body}
+      <p className={`mt-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800 ${compact ? "line-clamp-6" : ""} ${done ? "line-through decoration-slate-400" : ""}`}>
+        <RichText text={note.body} people={people} />
       </p>
 
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
@@ -232,15 +289,133 @@ export function NoteCard({
           {note.edited_at && " · edited"}
         </span>
       </div>
-      {done && note.done_by && (
-        <p className="mt-1 text-[11px] text-slate-500">Done by {authorName(people, note.done_by)}</p>
-      )}
+      {done && note.done_by && <p className="mt-1 text-[11px] text-slate-500">Done by {authorName(people, note.done_by)}</p>}
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-900/5 pt-2.5">
+        {counts
+          .filter((x) => !compact || x.count > 0)
+          .map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              onClick={() => react(x.key)}
+              disabled={!perm.canWrite}
+              title={x.count ? `${x.label}: ${x.names.join(", ")}` : x.label}
+              aria-label={`${x.label}${x.count ? ` (${x.count})` : ""}`}
+              aria-pressed={x.mine}
+              className={`inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition ${
+                x.mine ? "bg-brand-100 font-semibold text-brand-700 ring-1 ring-brand-300" : x.count ? "bg-white/70 text-slate-700 ring-1 ring-slate-900/10 hover:bg-white" : "text-slate-500 hover:bg-white/70"
+              }`}
+            >
+              <span className={x.count ? "" : "opacity-60 grayscale"}>{x.emoji}</span>
+              {x.count > 0 && x.count}
+            </button>
+          ))}
+        {compact ? (
+          <Link to={`board?note=${note.id}`} className="ml-auto inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-semibold text-slate-600 hover:bg-white/70">
+            <Icon name="chat" className="h-3.5 w-3.5" /> {replyLabel}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className="ml-auto inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-semibold text-slate-600 hover:bg-white/70"
+          >
+            <Icon name="chat" className="h-3.5 w-3.5" /> {open ? "Hide replies" : replyLabel}
+          </button>
+        )}
+      </div>
+
+      {open && !compact && <Replies note={note} replies={replies} people={people} />}
     </article>
   );
 }
 
+function Replies({ note, replies, people }: { note: TeamNote; replies: NoteReply[]; people: Person[] }) {
+  const perm = useNotePermissions();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send() {
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    setError("");
+    const m = findMentions(body, people, perm.isAdmin);
+    const { error } = await supabase
+      .from("team_note_replies")
+      .insert({ workspace_id: note.workspace_id, note_id: note.id, author_id: perm.me, body, ...m });
+    setBusy(false);
+    if (error) return setError(error.message);
+    setText("");
+    notifyChanged();
+  }
+  async function remove(r: NoteReply) {
+    if (!window.confirm("Delete this reply?")) return;
+    const { error } = await supabase.from("team_note_replies").delete().eq("id", r.id);
+    if (error) setError(error.message);
+    else notifyChanged();
+  }
+
+  return (
+    <div className="mt-2 space-y-3 rounded-lg bg-white/60 p-3">
+      {replies.length === 0 && <p className="text-xs text-slate-500">No replies yet.</p>}
+      {replies.map((r) => {
+        const who = authorName(people, r.author_id);
+        const canDelete = perm.canWrite && (r.author_id === perm.me || perm.isAdmin);
+        return (
+          <div key={r.id} className="group flex gap-2">
+            <Avatar name={who} className="h-6 w-6 text-[10px]" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline gap-2">
+                <span className="truncate text-xs font-semibold text-slate-800">{who}</span>
+                <span className="shrink-0 text-[11px] text-slate-500">{when(r.created_at)}</span>
+                {canDelete && (
+                  <button
+                    onClick={() => remove(r)}
+                    className="ml-auto text-[11px] text-slate-400 opacity-0 transition group-hover:opacity-100 hover:text-red-600 focus:opacity-100"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+              <p className="text-sm break-words whitespace-pre-wrap text-slate-700">
+                <RichText text={r.body} people={people} />
+              </p>
+            </div>
+          </div>
+        );
+      })}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {perm.canWrite && (
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <MentionInput
+              value={text}
+              onChange={setText}
+              people={people}
+              me={perm.me}
+              allowAll={perm.isAdmin}
+              onSubmit={send}
+              rows={1}
+              maxLength={MAX_NOTE}
+              placeholder="Write a reply… type @ to mention"
+              className="min-h-[38px] resize-none"
+            />
+          </div>
+          <Button onClick={send} disabled={busy || !text.trim()} className="py-2">
+            {busy ? "Sending…" : "Send"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Write a new note or edit one of your own.
-export function NoteEditor({ note, onClose }: { note: TeamNote | null; onClose: () => void }) {
+export function NoteEditor({ note, people, onClose }: { note: TeamNote | null; people: Person[]; onClose: () => void }) {
   const { workspace } = useWorkspace();
   const perm = useNotePermissions();
   const [body, setBody] = useState(note?.body ?? "");
@@ -250,15 +425,18 @@ export function NoteEditor({ note, onClose }: { note: TeamNote | null; onClose: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const kinds = note && !PICKABLE.includes(note.kind as NoteKind) ? [...PICKABLE, note.kind as NoteKind] : PICKABLE;
+  const found = findMentions(body, people, perm.isAdmin);
+  const tagged = found.mention_all ? ["everyone"] : found.mentions.map((id) => nameOf(people, id));
 
   async function save() {
     const text = body.trim();
     if (!text) return setError("Write something first.");
     setBusy(true);
     setError("");
+    const m = findMentions(text, people, perm.isAdmin);
     const res = note
-      ? await supabase.from("team_notes").update({ body: text, color, kind }).eq("id", note.id)
-      : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned });
+      ? await supabase.from("team_notes").update({ body: text, color, kind, ...m }).eq("id", note.id)
+      : await supabase.from("team_notes").insert({ workspace_id: workspace.id, author_id: perm.me, body: text, color, kind, pinned, ...m });
     setBusy(false);
     if (res.error) return setError(res.error.message);
     notifyChanged();
@@ -270,19 +448,23 @@ export function NoteEditor({ note, onClose }: { note: TeamNote | null; onClose: 
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <div className={`rounded-xl p-3 ring-1 transition ${COLORS[color].card}`}>
-          <Textarea
+          <MentionInput
             autoFocus
             rows={5}
             maxLength={MAX_NOTE}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
-            }}
-            placeholder="Share a remark, an idea or an update with the team…"
+            onChange={setBody}
+            people={people}
+            me={perm.me}
+            allowAll={perm.isAdmin}
+            onSubmit={save}
+            placeholder="Share a remark, an idea or an update with the team… Type @ to mention someone."
             className="border-0 bg-white/70 shadow-none"
           />
-          <div className="mt-1 text-right text-[11px] text-slate-500">{body.length}/{MAX_NOTE}</div>
+          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span className="min-w-0 truncate">{tagged.length > 0 && `Will notify: ${tagged.join(", ")}`}</span>
+            <span className="shrink-0">{body.length}/{MAX_NOTE}</span>
+          </div>
         </div>
 
         <div>
@@ -338,10 +520,12 @@ export function NoteEditor({ note, onClose }: { note: TeamNote | null; onClose: 
 // Dashboard panel: pinned notes, then the latest, with a link to the full board.
 export function DashboardBoard({ people }: { people: Person[] }) {
   const { workspace, canWrite } = useWorkspace();
-  const { notes } = useTeamNotes(workspace.id);
+  const { me } = useNotePermissions();
+  const { notes, replies, reactions } = useTeamNotes(workspace.id);
   const [editing, setEditing] = useState<TeamNote | null | "new">(null);
   const open = (notes ?? []).filter((n) => !n.done_at).sort(sortNotes);
   const shown = open.slice(0, 4);
+  const forMe = open.filter((n) => mentionsMe(n, replies[n.id], me)).length;
 
   return (
     <section className="min-w-0 rounded-2xl bg-white pb-5 shadow-sm ring-1 ring-slate-200/70">
@@ -350,6 +534,11 @@ export function DashboardBoard({ people }: { people: Person[] }) {
           <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">Team board</h2>
           <p className="mt-0.5 truncate text-[13px] text-slate-500">
             {open.length ? `${open.length} open note${open.length === 1 ? "" : "s"} from your team` : "Remarks, ideas and updates for everyone"}
+            {forMe > 0 && (
+              <Link to="board?filter=mentions" className="ml-2 font-semibold text-brand-600 hover:underline">
+                {forMe} mention{forMe === 1 ? "" : "s"} of you
+              </Link>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -377,7 +566,7 @@ export function DashboardBoard({ people }: { people: Person[] }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map((n, i) => (
               <div key={n.id} className={i >= 2 ? "hidden sm:block" : ""}>
-                <NoteCard note={n} people={people} onEdit={setEditing} clamp />
+                <NoteCard note={n} people={people} replies={replies[n.id]} reactions={reactions[n.id]} onEdit={setEditing} compact />
               </div>
             ))}
           </div>
@@ -388,7 +577,7 @@ export function DashboardBoard({ people }: { people: Person[] }) {
           </Link>
         )}
       </div>
-      {editing && <NoteEditor note={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <NoteEditor note={editing === "new" ? null : editing} people={people} onClose={() => setEditing(null)} />}
     </section>
   );
 }
