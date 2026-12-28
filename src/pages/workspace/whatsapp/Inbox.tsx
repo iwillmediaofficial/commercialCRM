@@ -6,6 +6,7 @@ import { useLiveTable } from "../../../lib/realtime";
 import { nameOf, useMembers } from "../../../lib/members";
 import { Alert, Badge, Button, Empty, Input, Spinner } from "../../../components/ui";
 import { STAGE_LABEL, STAGE_TONE, type Stage } from "../leads/leadShared";
+import ConnectWhatsApp from "./ConnectWhatsApp";
 
 // WhatsApp Inbox: every chat with the company's WhatsApp number, the lead it
 // belongs to, and a reply box. Staff see chats for their own leads; admins see all.
@@ -59,6 +60,9 @@ export default function Inbox() {
   const [filter, setFilter] = useState<Filter>("open");
   const [q, setQ] = useState("");
   const [hasNumber, setHasNumber] = useState<boolean | null>(null);
+  // Client numbers connected through Meta whose own token our system user
+  // couldn't replace: they need reconnecting before Meta's token expires.
+  const [needsReconnect, setNeedsReconnect] = useState<string[]>([]);
 
   const loadChats = useCallback(async () => {
     const { data } = await supabase
@@ -84,15 +88,21 @@ export default function Inbox() {
   }, [loadChats]);
   useLiveTable("wa_chats", `workspace_id=eq.${workspace.id}`, loadChats);
 
-  useEffect(() => {
+  const loadNumbers = useCallback(async () => {
     if (!isAdmin) return setHasNumber(true);
-    supabase
+    const { data } = await supabase
       .from("whatsapp_numbers")
-      .select("id", { count: "exact", head: true })
+      .select("id, display_phone, connected_via, shared_token_ok")
       .eq("workspace_id", workspace.id)
-      .eq("is_active", true)
-      .then(({ count }) => setHasNumber((count ?? 0) > 0));
+      .eq("is_active", true);
+    const rows = data ?? [];
+    setHasNumber(rows.length > 0);
+    setNeedsReconnect(rows.filter((n) => n.connected_via === "signup" && !n.shared_token_ok).map((n) => n.display_phone ?? "your number"));
   }, [workspace.id, isAdmin]);
+
+  useEffect(() => {
+    loadNumbers();
+  }, [loadNumbers]);
 
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase();
@@ -136,7 +146,25 @@ export default function Inbox() {
       </div>
 
       {hasNumber === false && (
-        <Alert tone="info">No WhatsApp number is linked to this company yet. The Super Admin links it, then chats appear here.</Alert>
+        <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <div>
+            <h2 className="font-semibold">Connect your WhatsApp Business number</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Sign in with Facebook, choose your business, and verify your number with a code Meta sends to it.
+              Customer chats then appear here and replies go out from your number. The number can't stay on the
+              WhatsApp Business app on your phone at the same time unless Meta offers you that option during setup.
+            </p>
+          </div>
+          <ConnectWhatsApp workspaceId={workspace.id} onConnected={loadNumbers} />
+        </div>
+      )}
+      {needsReconnect.length > 0 && (
+        <div className="space-y-2">
+          <Alert tone="warning">
+            Meta's access for {needsReconnect.join(", ")} expires after 60 days. Reconnect it so replies keep going out.
+          </Alert>
+          <ConnectWhatsApp workspaceId={workspace.id} onConnected={loadNumbers} label="Reconnect WhatsApp" />
+        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)_280px]">

@@ -5,14 +5,15 @@
 // POST { chat_id, body }   with the signed-in person's Authorization header
 //
 // Secrets (Supabase → Edge Functions → Secrets):
-//   WHATSAPP_ACCESS_TOKEN  permanent System User token from Meta Business settings
-//                          (phase 1: one token for the numbers in our own Meta account)
+//   WHATSAPP_ACCESS_TOKEN  permanent System User token from Meta Business settings.
+//                          Client numbers our system user can't reach use their
+//                          own token instead (see _shared/wa_token.ts).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { tokenForNumber } from "../_shared/wa_token.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const ACCESS_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "";
 const GRAPH = "https://graph.facebook.com/v23.0";
 
 const cors = {
@@ -39,8 +40,6 @@ Deno.serve(async (req) => {
     return reply(400, { ok: false, message: "Bad request." });
   }
   if (!input.chat_id || typeof input.body !== "string") return reply(400, { ok: false, message: "Bad request." });
-  if (!ACCESS_TOKEN) return reply(503, { ok: false, message: "WhatsApp is not set up yet (missing access token)." });
-
   // As the signed-in person, so the database's own checks apply.
   const asUser = createClient(SUPABASE_URL, ANON_KEY, {
     global: { headers: { Authorization: auth } },
@@ -57,10 +56,12 @@ Deno.serve(async (req) => {
 
   let waId: string | null = null;
   let failure: string | null = null;
-  try {
+  const token = await tokenForNumber(phone_number_id);
+  if (!token) failure = "WhatsApp is not set up yet (missing access token).";
+  else try {
     const res = await fetch(`${GRAPH}/${phone_number_id}/messages`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${ACCESS_TOKEN}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         messaging_product: "whatsapp",
         recipient_type: "individual",
