@@ -750,6 +750,7 @@ export type Database = {
       }
       invoice_items: {
         Row: {
+          discount_percent: number
           catalog_item_id: string | null
           unit: string | null
           amount: number | null
@@ -764,6 +765,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          discount_percent?: number
           catalog_item_id?: string | null
           unit?: string | null
           amount?: number | null
@@ -778,6 +780,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          discount_percent?: number
           catalog_item_id?: string | null
           unit?: string | null
           amount?: number | null
@@ -878,6 +881,18 @@ export type Database = {
       }
       invoices: {
         Row: {
+          doc_kind: string
+          supply_state: string | null
+          original_invoice_id: string | null
+          note_reason: string | null
+          round_off: boolean
+          round_off_amount: number
+          taxable_total: number
+          cgst_total: number
+          sgst_total: number
+          igst_total: number
+          amount_credited: number
+          reverse_charge: boolean
           branch_id: string | null
           amount_paid: number
           assigned_to: string | null
@@ -905,6 +920,18 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          doc_kind?: string
+          supply_state?: string | null
+          original_invoice_id?: string | null
+          note_reason?: string | null
+          round_off?: boolean
+          round_off_amount?: number
+          taxable_total?: number
+          cgst_total?: number
+          sgst_total?: number
+          igst_total?: number
+          amount_credited?: number
+          reverse_charge?: boolean
           branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
@@ -932,6 +959,18 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          doc_kind?: string
+          supply_state?: string | null
+          original_invoice_id?: string | null
+          note_reason?: string | null
+          round_off?: boolean
+          round_off_amount?: number
+          taxable_total?: number
+          cgst_total?: number
+          sgst_total?: number
+          igst_total?: number
+          amount_credited?: number
+          reverse_charge?: boolean
           branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
@@ -3056,6 +3095,18 @@ export type Database = {
     Views: {
       invoices_with_status: {
         Row: {
+          doc_kind: string | null
+          supply_state: string | null
+          original_invoice_id: string | null
+          note_reason: string | null
+          round_off: boolean | null
+          round_off_amount: number | null
+          taxable_total: number | null
+          cgst_total: number | null
+          sgst_total: number | null
+          igst_total: number | null
+          amount_credited: number | null
+          reverse_charge: boolean | null
           branch_id: string | null
           amount_paid: number | null
           assigned_to: string | null

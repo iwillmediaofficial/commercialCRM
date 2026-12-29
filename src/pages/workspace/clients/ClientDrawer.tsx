@@ -177,6 +177,8 @@ const INVOICE_STATUS: Record<string, [string, string]> = {
   draft: ["Draft", "bg-slate-100 text-slate-700"],
   pending: ["Pending", "bg-amber-100 text-amber-800"],
   overdue: ["Overdue", "bg-red-100 text-red-700"],
+  partial: ["Partly paid", "bg-sky-100 text-sky-800"],
+  issued: ["Credit note", "bg-violet-100 text-violet-800"],
   paid: ["Paid", "bg-green-100 text-green-700"],
   cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
 };
@@ -186,7 +188,7 @@ function InvoicesTab({ clientId }: { clientId: string }) {
   const data = useOnce(async () => {
     const { data: inv } = await supabase
       .from("invoices_with_status")
-      .select("id, invoice_number, issue_date, due_date, total, amount_paid, balance_due, display_status")
+      .select("id, invoice_number, issue_date, due_date, total, amount_paid, balance_due, display_status, doc_kind")
       .eq("workspace_id", workspace.id)
       .eq("client_id", clientId)
       .order("issue_date", { ascending: false })
@@ -204,7 +206,8 @@ function InvoicesTab({ clientId }: { clientId: string }) {
   }, [workspace.id, clientId]);
   if (!data) return <Spinner />;
   const live = data.inv.filter((i) => i.display_status !== "cancelled" && i.display_status !== "draft");
-  const billed = live.reduce((s, i) => s + Number(i.total ?? 0), 0);
+  // Credit notes take their value off what was billed.
+  const billed = live.reduce((s, i) => s + (i.doc_kind === "credit_note" ? -1 : 1) * Number(i.total ?? 0), 0);
   const paid = live.reduce((s, i) => s + Number(i.amount_paid ?? 0), 0);
   const due = live.reduce((s, i) => s + Number(i.balance_due ?? 0), 0);
   const numberOf = (id: string) => data.inv.find((i) => i.id === id)?.invoice_number ?? "Draft";

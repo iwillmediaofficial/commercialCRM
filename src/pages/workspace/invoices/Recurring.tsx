@@ -56,7 +56,7 @@ function RecurringPage() {
         .select("*")
         .eq("workspace_id", workspace.id)
         .not("recurring_bill_id", "is", null)
-        .in("display_status", ["pending", "overdue"])
+        .in("display_status", ["pending", "partial", "overdue"])
         .order("due_date"),
     ]);
     if (error) setError(error.message);

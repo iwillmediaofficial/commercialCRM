@@ -20,6 +20,7 @@ import {
   type DisplayStatus,
   type InvoiceRow,
   invNo,
+  KIND_LABEL,
 } from "./shared";
 
 export default function Invoices() {
@@ -37,7 +38,7 @@ function InvoiceList() {
   const [rows, setRows] = useState<InvoiceRow[] | null>(null);
   const [collected, setCollected] = useState(0);
   const [error, setError] = useState("");
-  const [filters, setFilters] = useState({ status: "", client: "", month: "" });
+  const [filters, setFilters] = useState({ status: "", client: "", month: "", kind: "" });
   const [viewing, setViewing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -88,7 +89,7 @@ function InvoiceList() {
     let outstanding = 0;
     let overdue = 0;
     for (const r of rows ?? []) {
-      if (r.display_status === "pending" || r.display_status === "overdue") outstanding += Number(r.balance_due ?? 0);
+      if (r.display_status === "pending" || r.display_status === "partial" || r.display_status === "overdue") outstanding += Number(r.balance_due ?? 0);
       if (r.display_status === "overdue") overdue += Number(r.balance_due ?? 0);
     }
     return { outstanding, overdue };
@@ -97,6 +98,7 @@ function InvoiceList() {
   const shown = (rows ?? []).filter(
     (r) =>
       (!filters.status || r.display_status === filters.status) &&
+      (!filters.kind || r.doc_kind === filters.kind) &&
       (!filters.client || r.client_id === filters.client) &&
       (!filters.month || (r.issue_date ?? "").startsWith(filters.month)),
   );
@@ -104,18 +106,26 @@ function InvoiceList() {
   function exportCsv() {
     downloadCsv(
       "invoices.csv",
-      ["Invoice no", "Client", "Issue date", "Due date", "Status", "Subtotal", "GST", "Discount", "Total", "Paid", "Balance due"],
+      ["Type", "Number", "Client", "GSTIN", "Issue date", "Due date", "Place of supply", "Status", "Taxable value", "CGST", "SGST", "IGST", "GST", "Discount", "Round off", "Total", "Paid", "Credit notes", "Balance due"],
       shown.map((r) => [
+        KIND_LABEL[r.doc_kind ?? "tax_invoice"],
         invNo(r),
         clientName(clients, r.client_id),
+        clients.find((c) => c.id === r.client_id)?.gstin ?? "",
         r.issue_date,
         r.due_date,
+        r.supply_state ? `${r.supply_state} ${r.place_of_supply ?? ""}` : r.place_of_supply,
         STATUS_LABEL[r.display_status as DisplayStatus] ?? r.display_status,
         r.subtotal,
+        r.cgst_total,
+        r.sgst_total,
+        r.igst_total,
         r.tax_total,
         r.discount_amount,
+        r.round_off_amount,
         r.total,
         r.amount_paid,
+        r.amount_credited,
         r.balance_due,
       ]),
     );
@@ -141,11 +151,17 @@ function InvoiceList() {
           </div>
         }
       >
-        <div className="mb-4 grid gap-2 sm:grid-cols-3">
+        <div className="mb-4 grid gap-2 sm:grid-cols-4">
           <Select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} aria-label="Status">
             <option value="">All statuses</option>
             {(Object.keys(STATUS_LABEL) as DisplayStatus[]).map((s) => (
               <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+            ))}
+          </Select>
+          <Select value={filters.kind} onChange={(e) => setFilters({ ...filters, kind: e.target.value })} aria-label="Type">
+            <option value="">All types</option>
+            {Object.entries(KIND_LABEL).map(([k, l]) => (
+              <option key={k} value={k}>{l}</option>
             ))}
           </Select>
           <Select value={filters.client} onChange={(e) => setFilters({ ...filters, client: e.target.value })} aria-label="Client">
@@ -168,7 +184,7 @@ function InvoiceList() {
               {shown.map((r) => (
                 <li key={r.id} className="cursor-pointer py-3" onClick={() => setViewing(r.id!)}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{invNo(r)}</span>
+                    <span className="font-medium">{invNo(r)}{r.doc_kind !== "tax_invoice" && <span className="ml-1 text-xs font-normal text-slate-500">{KIND_LABEL[r.doc_kind ?? ""]}</span>}</span>
                     <StatusBadge status={r.display_status} />
                   </div>
                   <div className="text-sm">{clientName(clients, r.client_id)}</div>
@@ -196,12 +212,15 @@ function InvoiceList() {
                 <tbody className="divide-y divide-slate-100">
                   {shown.map((r) => (
                     <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setViewing(r.id!)}>
-                      <td className="py-2 pr-2 font-medium text-brand-700">{invNo(r)}</td>
+                      <td className="py-2 pr-2 font-medium text-brand-700">
+                        {invNo(r)}
+                        {r.doc_kind !== "tax_invoice" && <div className="text-xs font-normal text-slate-500">{KIND_LABEL[r.doc_kind ?? ""]}</div>}
+                      </td>
                       <td className="py-2 pr-2">{clientName(clients, r.client_id)}</td>
                       <td className="py-2 pr-2 whitespace-nowrap">{date(r.issue_date)}</td>
                       <td className="py-2 pr-2 whitespace-nowrap">{date(r.due_date)}</td>
                       <td className="py-2 pr-2"><StatusBadge status={r.display_status} /></td>
-                      <td className="py-2 pr-2 text-right">{inr(r.total)}</td>
+                      <td className="py-2 pr-2 text-right">{r.doc_kind === "credit_note" ? `− ${inr(r.total)}` : inr(r.total)}</td>
                       <td className="py-2 text-right">{r.display_status === "cancelled" ? "—" : inr(r.balance_due)}</td>
                     </tr>
                   ))}

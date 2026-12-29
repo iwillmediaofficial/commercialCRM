@@ -125,7 +125,7 @@ export default function Dashboard() {
         : Promise.resolve(0),
       showMoney
         ? rows(supabase.from("invoices_with_status").select("display_status, balance_due, total, issue_date")
-            .eq("workspace_id", ws).neq("status", "cancelled"))
+            .eq("workspace_id", ws).neq("status", "cancelled").neq("doc_kind", "credit_note"))
         : none,
       showMoney ? rows(supabase.from("invoice_payments").select("amount, paid_on, invoices!inner(status)").eq("workspace_id", ws)
           .neq("invoices.status", "cancelled").gte("paid_on", yearAgo)) : none,
@@ -147,7 +147,7 @@ export default function Dashboard() {
     const weekWork = work.filter((w) => w.due_date && w.due_date >= today && w.due_date <= weekEnd).length;
     const leadValue = leads.reduce((s, l) => s + Number(l.value ?? 0), 0);
     const newLeads = leadDates.filter((l) => l.created_at.startsWith(thisMonth)).length;
-    const open = invoices.filter((i) => i.display_status === "pending" || i.display_status === "overdue");
+    const open = invoices.filter((i) => i.display_status === "pending" || i.display_status === "partial" || i.display_status === "overdue");
     const overdueAmt = invoices.filter((i) => i.display_status === "overdue").reduce((s, i) => s + Number(i.balance_due), 0);
     const change = lastM > 0 ? Math.round(((thisM - lastM) / lastM) * 100) : null;
     const lastLabel = m[m.length - 2].label;
@@ -201,7 +201,7 @@ export default function Dashboard() {
       });
     }
 
-    const group = (s: string) => invoices.filter((i) => i.display_status === s);
+    const group = (s: string) => invoices.filter((i) => (i.display_status === "partial" ? "pending" : i.display_status) === s);
     setBilling(
       [
         ["paid", "Paid", "#10b981"],
