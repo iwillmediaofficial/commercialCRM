@@ -527,7 +527,7 @@ export function reminderStage(due: string, today: string, s: ReminderSettings) {
   if (!passed.length) return null;
   const o = passed[passed.length - 1];
   const d = new Date(Date.parse(due) + o * 86400e3).toISOString().slice(0, 10);
-  return { offset: o, date: d, label: o < 0 ? `${-o} days before due` : o === 0 ? "Due today" : `${o} days overdue` };
+  return { offset: o, date: d, label: o < 0 ? `${-o}-day before-due reminder` : o === 0 ? "due-date reminder" : `${o}-day overdue reminder` };
 }
 
 export const DEFAULT_REMINDER =

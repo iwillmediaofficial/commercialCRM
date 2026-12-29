@@ -504,6 +504,7 @@ function RemindersTab({ clients, settings }: { clients: Client[]; settings: Retu
                   <span className="font-medium">{r.invoice_number}</span> · {c?.company_name}
                   <div className="text-xs text-slate-500">
                     {inr(r.balance_due)} · due {date(r.due_date)}
+                    {daysBetween(r.due_date!, today) > 0 && ` (${daysBetween(r.due_date!, today)} days late)`}
                     {stage && ` · ${stage.label}`}
                     {lastDay && ` · last reminded ${date(lastDay)} (${r.reminder_count}×)`}
                     {!c?.phone && <span className="text-red-600"> · no phone number</span>}
