@@ -12,6 +12,8 @@ import { StoredImage } from "../../../components/Files";
 import { Alert, Button, Drawer, Field, Input, Select, Spinner, Textarea } from "../../../components/ui";
 import { addDays, friendlyError, todayIso, type Client, type Settings } from "../invoices/shared";
 import { charges as readCharges, quoteTotals, DOC_LABEL, type QuoteLead } from "./shared";
+import { SectionsEditor, readSections, type Section } from "./proposal";
+import type { Json } from "../../../lib/database.types";
 
 type LineDraft = {
   id?: string;
@@ -29,7 +31,8 @@ type LineDraft = {
 };
 type ChargeDraft = { label: string; amount: string; tax_rate: string };
 
-export type EditorStart = { docType?: "estimate" | "proforma"; clientId?: string; leadId?: string };
+export type DocType = "estimate" | "proforma" | "proposal";
+export type EditorStart = { docType?: DocType; clientId?: string; leadId?: string };
 
 export function QuoteEditor({
   quoteId,
@@ -64,7 +67,7 @@ export function QuoteEditor({
   const [status, setStatus] = useState("draft");
   const [number, setNumber] = useState<string | null>(null);
   const [form, setForm] = useState({
-    doc_type: start?.docType ?? "estimate",
+    doc_type: (start?.docType ?? "estimate") as DocType,
     party: start?.leadId && !start?.clientId ? "lead" : "client",
     client_id: start?.clientId ?? "",
     lead_id: start?.leadId ?? "",
@@ -84,6 +87,7 @@ export function QuoteEditor({
     internal_note: "",
   });
   const [lines, setLines] = useState<LineDraft[]>([blankLine()]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [extra, setExtra] = useState<ChargeDraft[]>([]);
   const [leadSearch, setLeadSearch] = useState("");
   const [picking, setPicking] = useState(false);
@@ -108,7 +112,7 @@ export function QuoteEditor({
       setStatus(q.status);
       setNumber(q.number);
       setForm({
-        doc_type: q.doc_type as "estimate" | "proforma",
+        doc_type: q.doc_type as DocType,
         party: q.client_id ? "client" : "lead",
         client_id: q.client_id ?? "",
         lead_id: q.lead_id ?? "",
@@ -127,6 +131,7 @@ export function QuoteEditor({
         terms: q.terms ?? "",
         internal_note: q.internal_note ?? "",
       });
+      setSections(readSections(q.sections));
       setExtra(readCharges(q.charges).map((c) => ({ label: c.label, amount: String(c.amount), tax_rate: String(c.tax_rate) })));
       const rows = (its ?? []).map((i) => ({
         id: i.id,
@@ -269,6 +274,11 @@ export function QuoteEditor({
     setBusy(false);
     if (error || !data) return setError(friendlyError(error?.message ?? "Could not save."));
     setCreatedId(data);
+    if (form.doc_type === "proposal" || sections.length) {
+      const clean = form.doc_type === "proposal" ? sections.filter((x) => x.title.trim() || x.body.trim()) : [];
+      const { error: e2 } = await supabase.from("quotes").update({ sections: clean as unknown as Json }).eq("id", data);
+      if (e2) return setError(`Saved, but the sections could not be saved: ${e2.message}`);
+    }
     onSaved(data);
   }
 
@@ -294,8 +304,9 @@ export function QuoteEditor({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Type">
-            <Select value={form.doc_type} disabled={status !== "draft"} onChange={(e) => set({ doc_type: e.target.value as "estimate" | "proforma" })}>
+            <Select value={form.doc_type} disabled={status !== "draft"} onChange={(e) => set({ doc_type: e.target.value as DocType })}>
               <option value="estimate">Estimate / quotation</option>
+              <option value="proposal">Proposal (sections + prices)</option>
               <option value="proforma">Pro forma invoice</option>
             </Select>
           </Field>
@@ -403,8 +414,12 @@ export function QuoteEditor({
           </Field>
         </div>
 
+        {form.doc_type === "proposal" && (
+          <SectionsEditor sections={sections} onChange={setSections} onTerms={(t) => set({ terms: t })} />
+        )}
+
         <div>
-          <div className="mb-2 text-sm font-medium text-slate-700">Lines</div>
+          <div className="mb-2 text-sm font-medium text-slate-700">{form.doc_type === "proposal" ? "Pricing" : "Lines"}</div>
           <div className="space-y-3">
             {lines.map((l, idx) => (
               <div key={l.id ?? `new-${idx}`} className="rounded-md bg-slate-50 p-3 ring-1 ring-slate-200">

@@ -22,6 +22,7 @@ import {
   QuoteStatusBadge,
   quoteNo,
   shareText,
+  customerLink,
   type Quote,
   type QuoteItem,
   type QuoteLead,
@@ -160,13 +161,14 @@ function QuoteList() {
       </div>
 
       <Card
-        title="Estimates & pro forma"
+        title="Estimates, proposals & pro forma"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={exportCsv} disabled={!shown.length}>Export CSV</Button>
             {canWrite && (
               <>
                 <Button variant="secondary" onClick={() => setCreating({ docType: "proforma" })} disabled={!loaded}>New pro forma</Button>
+                <Button variant="secondary" onClick={() => setCreating({ docType: "proposal" })} disabled={!loaded}>New proposal</Button>
                 <Button onClick={() => setCreating({})} disabled={!loaded}>New estimate</Button>
               </>
             )}
@@ -176,8 +178,9 @@ function QuoteList() {
         <div className="mb-4 grid gap-2 sm:grid-cols-3">
           <Input placeholder="Search number, customer or title" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
           <Select value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })} aria-label="Type">
-            <option value="">Estimates and pro forma</option>
+            <option value="">All types</option>
             <option value="estimate">Estimates only</option>
+            <option value="proposal">Proposals only</option>
             <option value="proforma">Pro forma only</option>
           </Select>
           <Select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} aria-label="Status">
@@ -211,7 +214,10 @@ function QuoteList() {
                   <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setViewing(r.id)}>
                     <td className="py-2">
                       <div className="font-medium">{quoteNo(r)}</div>
-                      <div className="text-xs text-slate-500">{DOC_LABEL[r.doc_type]}</div>
+                      <div className="text-xs text-slate-500">
+                        {DOC_LABEL[r.doc_type]}
+                        {r.status === "sent" && r.share_token && (r.first_viewed_at ? " · Opened" : " · Not opened")}
+                      </div>
                     </td>
                     <td className="py-2">
                       <div>{partyName(r) || "–"}</div>
@@ -323,6 +329,13 @@ function QuoteView({
     load();
   }, [load]);
 
+  // Every sent quote gets its customer link the first time someone who can edit it opens it.
+  const needsLink = !!quote && quote.status !== "draft" && !quote.share_token && canWrite;
+  useEffect(() => {
+    if (!needsLink) return;
+    supabase.rpc("share_quote", { p_quote: quoteId }).then(({ error }) => (error ? setError(error.message) : load()));
+  }, [needsLink, quoteId, load]);
+
   if (!quote)
     return (
       <Modal title="Estimate" onClose={onClose}>
@@ -392,7 +405,8 @@ function QuoteView({
 
   const phone = party?.phone ?? null;
   const wa = waLink(phone);
-  const waUrl = wa ? `${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(shareText(quote, settings?.company_name || ""))}` : null;
+  const link = quote.status !== "draft" ? customerLink(quote.share_token) : null;
+  const waUrl = wa ? `${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(shareText(quote, settings?.company_name || "", link))}` : null;
   const editable = canWrite && (quote.status === "draft" || quote.status === "sent");
   const lead = leads.find((l) => l.id === quote.lead_id);
   const canInvoice = isAdmin && canWrite && !quote.converted_invoice_id && (quote.status === "sent" || quote.status === "accepted");
@@ -422,7 +436,17 @@ function QuoteView({
           </div>
         </div>
 
-        {quote.status === "declined" && quote.decline_reason && <Alert tone="warning">Declined: {quote.decline_reason}</Alert>}
+        {quote.status === "declined" && (quote.decline_reason || quote.decided_by_customer) && (
+          <Alert tone="warning">
+            Declined{quote.decided_by_customer ? ` online by ${quote.accepted_name ?? "the customer"}` : ""}{quote.decline_reason ? `: ${quote.decline_reason}` : "."}
+          </Alert>
+        )}
+        {quote.status === "accepted" && quote.decided_by_customer && (
+          <Alert tone="success">
+            Accepted online by {quote.accepted_name ?? "the customer"}{quote.decided_at ? ` on ${new Date(quote.decided_at).toLocaleString("en-IN")}` : ""}.
+          </Alert>
+        )}
+        {link && <CustomerLinkBox quote={quote} link={link} />}
         {quote.internal_note && <Alert tone="info">Internal note: {quote.internal_note}</Alert>}
         {quote.converted_invoice_id && (
           <Alert tone="success">
@@ -471,7 +495,7 @@ function QuoteView({
               Copy
             </Button>
           )}
-          {canWrite && quote.doc_type === "estimate" && !quote.proforma_id && quote.status !== "draft" && quote.status !== "declined" && (
+          {canWrite && quote.doc_type !== "proforma" && !quote.proforma_id && quote.status !== "draft" && quote.status !== "declined" && (
             <Button
               variant="secondary"
               disabled={busy}
@@ -512,5 +536,81 @@ function QuoteView({
         </div>
       </div>
     </Modal>
+  );
+}
+
+// The customer's private link: copy it, see when they opened it, and talk to them.
+function CustomerLinkBox({ quote, link }: { quote: Quote; link: string }) {
+  const { workspace, canWrite } = useWorkspace();
+  const people = useMembers(workspace.id);
+  const [copied, setCopied] = useState(false);
+  const [comments, setComments] = useState<{ id: string; author_kind: string; author_name: string | null; user_id: string | null; body: string; created_at: string }[]>([]);
+  const [reply, setReply] = useState("");
+  const [err, setErr] = useState("");
+  const loadComments = useCallback(async () => {
+    const { data } = await supabase.from("quote_comments").select("id, author_kind, author_name, user_id, body, created_at").eq("quote_id", quote.id).order("created_at");
+    setComments(data ?? []);
+  }, [quote.id]);
+  useEffect(() => {
+    loadComments();
+  }, [loadComments, quote.updated_at]);
+  useLiveTable("quote_comments", `quote_id=eq.${quote.id}`, loadComments);
+
+  async function send() {
+    const body = reply.trim();
+    if (!body) return;
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("quote_comments").insert({ workspace_id: workspace.id, quote_id: quote.id, author_kind: "staff", user_id: u.user?.id ?? null, author_name: nameOf(people, u.user?.id ?? null) || null, body });
+    if (error) return setErr(error.message);
+    setReply("");
+    loadComments();
+  }
+
+  return (
+    <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Customer link</span>
+        <span className="text-slate-500">
+          {quote.first_viewed_at
+            ? `Opened ${quote.view_count} time${quote.view_count === 1 ? "" : "s"}, first on ${new Date(quote.first_viewed_at).toLocaleString("en-IN")}`
+            : "Not opened yet"}
+        </span>
+        <span className="ml-auto flex gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              navigator.clipboard?.writeText(link).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              });
+            }}
+          >
+            {copied ? "Copied" : "Copy link"}
+          </Button>
+          <a href={link} target="_blank" rel="noreferrer" className="rounded-lg px-3 py-2 text-sm font-medium text-brand-700 ring-1 ring-slate-300 hover:bg-white">
+            Open
+          </a>
+        </span>
+      </div>
+      <p className="text-xs text-slate-500">The customer can view it, accept with their name (and signature), decline with a reason, or ask a question. Opening it yourself while signed in doesn't count as a view.</p>
+      {comments.length > 0 && (
+        <ul className="space-y-1">
+          {comments.map((c) => (
+            <li key={c.id} className={`rounded-md px-2 py-1 ${c.author_kind === "customer" ? "bg-white ring-1 ring-slate-200" : "bg-brand-50"}`}>
+              <span className="font-medium">{c.author_kind === "customer" ? c.author_name || "Customer" : c.author_name || nameOf(people, c.user_id) || "Team"}</span>
+              <span className="ml-2 text-xs text-slate-500">{new Date(c.created_at).toLocaleString("en-IN")}</span>
+              <div className="whitespace-pre-line">{c.body}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canWrite && (
+        <div className="flex gap-2">
+          <Input value={reply} maxLength={2000} placeholder="Reply to the customer (shows on their page)" onChange={(e) => setReply(e.target.value)} />
+          <Button variant="secondary" disabled={!reply.trim()} onClick={send}>Reply</Button>
+        </div>
+      )}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+    </div>
   );
 }

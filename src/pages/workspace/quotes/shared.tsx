@@ -7,6 +7,7 @@ import { Badge } from "../../../components/ui";
 import type { Branch } from "../../../lib/branches";
 import { stateName, type GstState } from "../../../lib/gst";
 import { amountInWords, type Client, type Settings } from "../invoices/shared";
+import { SectionsView, readSections } from "./proposal";
 
 // ---------------------------------------------------------------------------
 // Types, labels and the totals rules (the database uses the same rules).
@@ -30,8 +31,8 @@ export function QuoteStatusBadge({ status }: { status: string }) {
   return <Badge tone={tone}>{QUOTE_STATUS_LABEL[status] ?? status}</Badge>;
 }
 
-export const DOC_LABEL: Record<string, string> = { estimate: "Estimate", proforma: "Pro forma" };
-export const DOC_TITLE: Record<string, string> = { estimate: "ESTIMATE", proforma: "PRO FORMA INVOICE" };
+export const DOC_LABEL: Record<string, string> = { estimate: "Estimate", proforma: "Pro forma", proposal: "Proposal" };
+export const DOC_TITLE: Record<string, string> = { estimate: "ESTIMATE", proforma: "PRO FORMA INVOICE", proposal: "PROPOSAL" };
 export const quoteNo = (q: { number?: string | null }) => q.number || "Draft";
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -87,15 +88,15 @@ export function partyOf(q: Pick<Quote, "client_id" | "lead_id">, clients: Client
   return null;
 }
 
-// Short message for WhatsApp; the customer link comes later.
-export function shareText(q: Quote, companyName: string) {
+// Short message for WhatsApp, with the customer link when there is one.
+export function shareText(q: Quote, companyName: string, link?: string | null) {
   const label = DOC_LABEL[q.doc_type] ?? "Estimate";
   return [
     `${label} ${quoteNo(q)} from ${companyName}`,
     q.title ? q.title : null,
     `Total: ${inr(q.total)}`,
     q.valid_until ? `Valid until ${date(q.valid_until)}` : null,
-    "Please let us know if you would like to go ahead.",
+    link ? `View and accept here: ${link}` : "Please let us know if you would like to go ahead.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -122,6 +123,7 @@ export function QuoteDocument({
   states,
   preparedBy,
   logoUrl,
+  imageUrls,
 }: {
   quote: Quote;
   items: QuoteItem[];
@@ -131,6 +133,8 @@ export function QuoteDocument({
   states: GstState[];
   preparedBy?: string;
   logoUrl?: string | null;
+  // On the customer's page: signed links by image path, instead of signed-in loading.
+  imageUrls?: Record<string, string>;
 }) {
   const pictures = quote.template === "pictures";
   const company = settings?.legal_name || settings?.company_name || "";
@@ -145,7 +149,9 @@ export function QuoteDocument({
   const phone = branch?.phone || settings?.phone;
   const ch = charges(quote.charges);
   const hasLineDisc = items.some((i) => Number(i.discount_percent) > 0);
-  const label = quote.doc_type === "proforma" ? "Pro forma" : "Estimate";
+  const label = DOC_LABEL[quote.doc_type] ?? "Estimate";
+  const sections = quote.doc_type === "proposal" ? readSections(quote.sections) : [];
+  const values = { client: party?.name, contact: party?.person, company, salesperson: preparedBy, date: quote.issue_date, valid_until: quote.valid_until, total: quote.total, number: quote.number };
 
   return (
     <div className="quote-doc bg-white text-sm text-slate-800">
@@ -203,6 +209,9 @@ export function QuoteDocument({
         </div>
       </div>
 
+      <SectionsView sections={sections} values={values} />
+      {sections.length > 0 && <h3 className="mt-6 border-b border-slate-200 pb-1 text-base font-semibold text-brand-700">Pricing</h3>}
+
       <table className="mt-4 w-full border-collapse text-left">
         <thead>
           <tr className="bg-brand-700 text-xs uppercase text-white">
@@ -223,7 +232,9 @@ export function QuoteDocument({
               {pictures && (
                 <td className="px-2 py-2">
                   <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded bg-slate-50 ring-1 ring-slate-200">
-                    {i.image_path && i.show_image ? (
+                    {i.image_path && i.show_image && imageUrls ? (
+                      imageUrls[i.image_path] ? <img src={imageUrls[i.image_path]} alt="" className="h-full w-full object-contain" /> : <span className="text-[10px] text-slate-400">No picture</span>
+                    ) : i.image_path && i.show_image ? (
                       <StoredImage storageKey={i.image_path} className="h-full w-full object-contain" />
                     ) : (
                       <span className="text-[10px] text-slate-400">No picture</span>
@@ -292,7 +303,7 @@ export function QuoteDocument({
             ))}
           {Number(quote.round_off_amount) !== 0 && <Line label="Round off" value={inr(quote.round_off_amount)} />}
           <div className="mt-2 flex justify-between rounded bg-brand-700 px-3 py-2 text-base font-bold text-white">
-            <span>{quote.doc_type === "proforma" ? "TOTAL" : "ESTIMATED TOTAL"}</span>
+            <span>{quote.doc_type === "estimate" ? "ESTIMATED TOTAL" : "TOTAL"}</span>
             <span className="tabular-nums">{inr(quote.total)}</span>
           </div>
           <div className="pt-1 text-right text-xs italic text-slate-500">{amountInWords(Number(quote.total) || 0)}</div>
@@ -309,14 +320,24 @@ export function QuoteDocument({
           </div>
         </div>
         <div>
-          <div className="h-12" />
+          {quote.status === "accepted" && quote.decided_by_customer ? (
+            <div className="flex h-12 items-end">
+              {quote.accepted_signature ? <img src={quote.accepted_signature} alt="Signature" className="max-h-12 max-w-[200px]" /> : <span className="text-xs italic text-green-700">Accepted online</span>}
+            </div>
+          ) : (
+            <div className="h-12" />
+          )}
           <div className="border-t border-slate-400 pt-1 text-xs">
             Client acceptance
             <br />
-            Name, signature and date
+            {quote.status === "accepted" && quote.decided_by_customer
+              ? `Accepted online by ${quote.accepted_name ?? "the customer"}${quote.decided_at ? ` on ${date(quote.decided_at)}` : ""}`
+              : "Name, signature and date"}
           </div>
         </div>
       </div>
     </div>
   );
 }
+
+export const customerLink = (token: string | null | undefined) => (token ? `${window.location.origin}/q/${token}` : null);

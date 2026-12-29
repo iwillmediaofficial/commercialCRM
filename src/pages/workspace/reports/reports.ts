@@ -253,7 +253,7 @@ export const REPORTS: ReportDef[] = [
         supabase.from("quotes").select("id, number, doc_type, status, client_id, lead_id, issue_date, total, assigned_to, branch_id, title").eq("workspace_id", c.ws).gte("issue_date", c.from).lte("issue_date", c.to).order("issue_date").range(a, b),
       )).filter((q) => docOk(c, q.assigned_to, q.branch_id));
       const rows: Row[] = list.map((q) => ({
-        number: q.number ?? "Draft", date: q.issue_date, type: q.doc_type === "proforma" ? "Pro forma" : "Estimate",
+        number: q.number ?? "Draft", date: q.issue_date, type: q.doc_type === "proforma" ? "Pro forma" : q.doc_type === "proposal" ? "Proposal" : "Estimate",
         party: c.clientName(q.client_id) || q.title || "Lead", status: QSTATUS[q.status] ?? q.status, staff: c.name(q.assigned_to) || "–",
         branch: c.branchName(q.branch_id), total: Number(q.total), _link: `estimates?open=${q.id}`,
       }));

@@ -1864,6 +1864,18 @@ export type Database = {
         }
         Relationships: []
       }
+      proposal_templates: {
+        Row: { id: string; workspace_id: string; name: string; sections: Json; terms: string | null; created_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; name: string; sections?: Json; terms?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; name?: string; sections?: Json; terms?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      quote_comments: {
+        Row: { id: string; workspace_id: string; quote_id: string; author_kind: string; author_name: string | null; user_id: string | null; body: string; created_at: string }
+        Insert: { id?: string; workspace_id: string; quote_id: string; author_kind: string; author_name?: string | null; user_id?: string | null; body: string; created_at?: string }
+        Update: { id?: string; workspace_id?: string; quote_id?: string; author_kind?: string; author_name?: string | null; user_id?: string | null; body?: string; created_at?: string }
+        Relationships: []
+      }
       quote_items: {
         Row: {
           id: string
@@ -1955,6 +1967,16 @@ export type Database = {
           decline_reason: string | null
           copied_from: string | null
           converted_invoice_id: string | null
+          sections: Json
+          share_token: string | null
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          view_count: number
+          accepted_name: string | null
+          accepted_signature: string | null
+          decided_by_customer: boolean
+          reminded_expiry_at: string | null
+          reminded_unopened_at: string | null
           proforma_id: string | null
           sent_at: string | null
           decided_at: string | null
@@ -1995,6 +2017,16 @@ export type Database = {
           decline_reason?: string | null
           copied_from?: string | null
           converted_invoice_id?: string | null
+          sections?: Json
+          share_token?: string | null
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          view_count?: number
+          accepted_name?: string | null
+          accepted_signature?: string | null
+          decided_by_customer?: boolean
+          reminded_expiry_at?: string | null
+          reminded_unopened_at?: string | null
           proforma_id?: string | null
           sent_at?: string | null
           decided_at?: string | null
@@ -2035,6 +2067,16 @@ export type Database = {
           decline_reason?: string | null
           copied_from?: string | null
           converted_invoice_id?: string | null
+          sections?: Json
+          share_token?: string | null
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          view_count?: number
+          accepted_name?: string | null
+          accepted_signature?: string | null
+          decided_by_customer?: boolean
+          reminded_expiry_at?: string | null
+          reminded_unopened_at?: string | null
           proforma_id?: string | null
           sent_at?: string | null
           decided_at?: string | null
@@ -3395,6 +3437,22 @@ export type Database = {
       }
       mark_invoice_reminded: {
         Args: { p_invoice: string }
+        Returns: undefined
+      }
+      share_quote: {
+        Args: { p_quote: string }
+        Returns: string
+      }
+      public_quote: {
+        Args: { p_token: string }
+        Returns: Json
+      }
+      public_quote_decide: {
+        Args: { p_token: string; p_decision: string; p_name: string; p_signature?: string | null; p_reason?: string | null }
+        Returns: string
+      }
+      public_quote_comment: {
+        Args: { p_token: string; p_name: string; p_body: string }
         Returns: undefined
       }
       save_quote: {

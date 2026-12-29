@@ -44,6 +44,7 @@ const Assets = lazy(() => import("./pages/workspace/assets/Assets"));
 const TeamBoard = lazy(() => import("./pages/workspace/board/TeamBoard"));
 const WorkspaceSettings = lazy(() => import("./pages/workspace/settings/Settings"));
 const PublicForm = lazy(() => import("./pages/PublicForm"));
+const PublicQuote = lazy(() => import("./pages/PublicQuote"));
 const Landing = lazy(() => import("./pages/public/Landing"));
 const Terms = lazy(() => import("./pages/public/Terms"));
 const Privacy = lazy(() => import("./pages/public/Privacy"));
@@ -72,6 +73,7 @@ const router = createBrowserRouter([
       { path: "/signup", element: <Signup /> },
       { path: "/reset", element: <Reset /> },
       { path: "/f/:slug", element: <PublicForm /> },
+      { path: "/q/:token", element: <PublicQuote /> },
       { path: "/form/:slug", element: <PublicForm /> },
       { path: "/terms", element: <Terms /> },
       { path: "/privacy", element: <Privacy /> },
