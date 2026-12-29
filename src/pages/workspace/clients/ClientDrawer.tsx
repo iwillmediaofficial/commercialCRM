@@ -8,15 +8,17 @@ import { MODE_LABEL, date, inr } from "../../../lib/format";
 import { Alert, Badge, Button, Drawer, Empty, Field, Input, Spinner } from "../../../components/ui";
 import { balanceText, ReceiptModal, RefundModal, StatementModal, useClientBalance } from "../payments/shared";
 import { platformLabel } from "./platforms";
+import { Link } from "react-router";
+import { STAGE_LABEL } from "../leads/leadShared";
 
 type Client = Tables<"clients">;
-type Tab = "details" | "work" | "invoices" | "adfunds" | "leads";
+type Tab = "details" | "history" | "work" | "invoices" | "adfunds" | "leads";
 
 export default function ClientDrawer({ client, onClose, onEdit }: { client: Client; onClose: () => void; onEdit?: () => void }) {
   const { hasModule, isAdmin: admin, role } = useWorkspace();
   // The Super Admin's read-only support view (role null) may see admin-only data too.
   const isAdmin = admin || role === null;
-  const tabs: [Tab, string][] = [["details", "Details"]];
+  const tabs: [Tab, string][] = [["details", "Details"], ["history", "History"]];
   if (hasModule("work")) tabs.push(["work", "Work"]);
   if (hasModule("invoicing") && isAdmin) tabs.push(["invoices", "Invoices & payments"]);
   if (hasModule("ad_funds") && isAdmin && client.is_dm_client) tabs.push(["adfunds", "Ad spend"]);
@@ -61,6 +63,7 @@ export default function ClientDrawer({ client, onClose, onEdit }: { client: Clie
           </div>
         </>
       )}
+      {tab === "history" && <HistoryTab client={client} isAdmin={isAdmin} />}
       {tab === "work" && <WorkTab clientId={client.id} />}
       {tab === "invoices" && <InvoicesTab client={client} />}
       {tab === "adfunds" && <AdFundsTab client={client} />}
@@ -103,6 +106,11 @@ function Details({ client: c }: { client: Client }) {
       <Row label="Website">{site && <a className="text-brand-600" href={site} target="_blank" rel="noreferrer">{c.website}</a>}</Row>
       <Row label="Address"><span className="whitespace-pre-line">{c.address}</span></Row>
       <Row label="GSTIN">{c.gstin}</Row>
+      {c.name_ml && <Row label="Name (Malayalam)"><span lang="ml">{c.name_ml}</span></Row>}
+      <Row label="WhatsApp">{c.whatsapp && <a className="text-brand-600" href={`https://wa.me/${c.whatsapp.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank" rel="noreferrer">{c.whatsapp}</a>}</Row>
+      <Row label="Place">{[c.locality, c.district, c.pincode].filter(Boolean).join(", ")}</Row>
+      <Row label="Industry">{c.industry}</Row>
+      <Row label="Salesperson"><Salesperson id={c.assigned_to} /></Row>
       {c.is_dm_client && (
         <>
           <Row label="Monthly ad target">{inr(c.monthly_ad_target)}</Row>
@@ -447,14 +455,6 @@ function Breakdown({ title, rows }: { title: string; rows: [string, number][] })
   );
 }
 
-const STAGE_LABEL: Record<string, string> = {
-  new: "New",
-  contacted: "Contacted",
-  qualified: "Qualified",
-  proposal_sent: "Proposal sent",
-  won: "Won",
-  lost: "Lost",
-};
 
 function LeadsTab({ clientId }: { clientId: string }) {
   const { workspace } = useWorkspace();
@@ -481,7 +481,7 @@ function LeadsTab({ clientId }: { clientId: string }) {
               {l.value != null && ` · ${inr(l.value)}`}
             </div>
           </div>
-          <Badge>{STAGE_LABEL[l.stage] ?? l.stage}</Badge>
+          <Badge>{(STAGE_LABEL as Record<string, string>)[l.stage] ?? l.stage}</Badge>
         </li>
       ))}
     </ul>
@@ -494,5 +494,71 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`mt-0.5 text-base font-semibold ${tone ?? ""}`}>{value}</div>
     </div>
+  );
+}
+
+function Salesperson({ id }: { id: string | null }) {
+  const { workspace } = useWorkspace();
+  const people = useMembers(workspace.id);
+  return <>{id ? nameOf(people, id) : ""}</>;
+}
+
+type HistoryItem = { at: string; kind: string; text: string; to?: string };
+
+const ACT_LABEL: Record<string, string> = { remark: "Remark", call: "Call", whatsapp: "WhatsApp", meeting: "Meeting" };
+
+// Everything that happened with this customer, newest first: lead timeline, chats, estimates, invoices, payments and files.
+function HistoryTab({ client, isAdmin }: { client: Client; isAdmin: boolean }) {
+  const { workspace, hasModule } = useWorkspace();
+  const people = useMembers(workspace.id);
+  const base = `/w/${workspace.slug}`;
+  const items = useOnce(async () => {
+    const ws = workspace.id;
+    const out: HistoryItem[] = [{ at: client.created_at, kind: "Client", text: "Added as a client" }];
+    const { data: leads } = hasModule("leads")
+      ? await supabase.from("leads").select("id, name, created_at").eq("workspace_id", ws).eq("converted_client_id", client.id)
+      : { data: [] };
+    const leadIds = (leads ?? []).map((l) => l.id);
+    const leadName = Object.fromEntries((leads ?? []).map((l) => [l.id, l.name]));
+    const none = Promise.resolve({ data: [] as never[] });
+    const [acts, chats, quotes, invoices, receipts, files] = await Promise.all([
+      leadIds.length ? supabase.from("lead_activities").select("lead_id, kind, body, outcome, details, created_by, created_at").eq("workspace_id", ws).in("lead_id", leadIds).order("created_at", { ascending: false }).limit(300) : none,
+      leadIds.length ? supabase.from("wa_chats").select("id, lead_id, last_message_at, last_message_preview").eq("workspace_id", ws).in("lead_id", leadIds) : none,
+      hasModule("invoicing") ? supabase.from("quotes").select("id, doc_type, number, title, status, total, created_at").eq("workspace_id", ws).eq("client_id", client.id) : none,
+      hasModule("invoicing") && isAdmin ? supabase.from("invoices").select("id, doc_kind, invoice_number, status, total, issue_date, created_at").eq("workspace_id", ws).eq("client_id", client.id) : none,
+      hasModule("invoicing") && isAdmin ? supabase.from("receipts").select("id, kind, number, amount, method, received_on, created_at").eq("workspace_id", ws).eq("client_id", client.id) : none,
+      supabase.from("files").select("id, file_name, created_at").eq("workspace_id", ws).eq("entity_type", "client").eq("entity_id", client.id),
+    ]);
+    for (const l of leads ?? []) out.push({ at: l.created_at, kind: "Lead", text: `Lead "${l.name}" came in`, to: `${base}/leads?open=${l.id}` });
+    for (const a of acts.data ?? []) {
+      if (a.kind === "created") continue;
+      const who = a.created_by ? nameOf(people, a.created_by) : "";
+      const d = (a.details && typeof a.details === "object" && !Array.isArray(a.details) ? a.details : {}) as Record<string, unknown>;
+      let text = ACT_LABEL[a.kind] ? `${ACT_LABEL[a.kind]}${a.outcome ? ` (${String(a.outcome).replace(/_/g, " ")})` : ""}${a.body ? `: ${a.body}` : ""}` : "";
+      if (a.kind === "stage") text = `Lead moved to ${STAGE_LABEL[d.to as keyof typeof STAGE_LABEL] ?? String(d.to)}`;
+      if (a.kind === "converted") text = "Lead became a client";
+      if (!text) continue;
+      out.push({ at: a.created_at, kind: "Lead", text: `${text}${who ? ` · ${who}` : ""}${leadIds.length > 1 ? ` · ${leadName[a.lead_id]}` : ""}`, to: `${base}/leads?open=${a.lead_id}` });
+    }
+    for (const c of chats.data ?? []) if (c.last_message_at) out.push({ at: c.last_message_at, kind: "WhatsApp", text: `Last WhatsApp message: ${c.last_message_preview ?? ""}`, to: `${base}/whatsapp?chat=${c.id}` });
+    for (const q of quotes.data ?? []) out.push({ at: q.created_at, kind: q.doc_type === "proforma" ? "Pro forma" : "Estimate", text: `${q.number ?? "Draft"}${q.title ? ` · ${q.title}` : ""} · ${inr(q.total)} · ${q.status}`, to: `${base}/estimates?open=${q.id}` });
+    for (const i of invoices.data ?? []) out.push({ at: i.created_at, kind: i.doc_kind === "credit_note" ? "Credit note" : i.doc_kind === "debit_note" ? "Debit note" : "Invoice", text: `${i.invoice_number} · ${inr(i.total)} · ${i.status}`, to: `${base}/invoices?open=${i.id}` });
+    for (const r of receipts.data ?? []) out.push({ at: r.created_at, kind: r.kind === "refund" ? "Refund" : "Payment", text: `${r.number ?? ""} · ${inr(r.amount)} by ${MODE_LABEL[r.method] ?? r.method} on ${date(r.received_on)}`, to: `${base}/payments` });
+    for (const f of files.data ?? []) out.push({ at: f.created_at, kind: "File", text: f.file_name });
+    return out.sort((a, b) => b.at.localeCompare(a.at));
+  }, [workspace.id, client.id, people.length]);
+  if (!items) return <Spinner />;
+  return (
+    <ol className="space-y-2">
+      {items.map((it, i) => (
+        <li key={i} className="grid grid-cols-[6.5rem_1fr] gap-2 text-sm">
+          <span className="text-xs text-slate-500">{date(it.at)}</span>
+          <span className="min-w-0 break-words">
+            <Badge>{it.kind}</Badge>{" "}
+            {it.to ? <Link className="hover:underline" to={it.to}>{it.text}</Link> : it.text}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

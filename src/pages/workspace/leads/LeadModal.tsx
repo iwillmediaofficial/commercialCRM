@@ -5,6 +5,7 @@ import { nameOf, type Person } from "../../../lib/members";
 import { date } from "../../../lib/format";
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from "../../../components/ui";
 import { Attachments } from "../../../components/Files";
+import { CustomerFieldsInputs, DuplicateWarning, extraError, extraFrom, extraRow } from "../../../components/CustomerFields";
 import { SOURCES, STAGES, answerText, humanize, type FormField, type Stage } from "./leadShared";
 import LeadTimeline, { ago } from "./LeadTimeline";
 import { useContactLog } from "./ContactPrompt";
@@ -44,6 +45,7 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
     lost_other: lead?.lost_reason && !LOST_REASONS.includes(lead.lost_reason) ? lead.lost_reason : "",
     first_remark: "",
   });
+  const [extra, setExtra] = useState(() => extraFrom(lead));
   const [ownTab, setOwnTab] = useState<"details" | "timeline">("details");
   const tab = tabProp ?? ownTab;
   const setTab = (t: "details" | "timeline") => (onTabChange ? onTabChange(t) : setOwnTab(t));
@@ -82,6 +84,8 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
     if (score != null && (score < 0 || score > 100)) return setError("Score must be between 0 and 100.");
     const lostReason = v.stage === "lost" ? (v.lost_pick === "Other" ? v.lost_other.trim() || "Other" : v.lost_pick) : null;
     if (v.stage === "lost" && !lostReason) return setError("Pick why the lead was lost.");
+    const xe = extraError(extra);
+    if (xe) return setError(xe);
     const row = {
       name: v.name.trim(),
       phone: v.phone.trim() || null,
@@ -94,6 +98,7 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
       assigned_to: v.assigned_to || null,
       follow_up_at: fromLocalInput(v.follow_up_at),
       lost_reason: lostReason,
+      ...extraRow(extra),
     };
     setBusy(true);
     const res = lead
@@ -214,6 +219,8 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
           <Field label="Email">
             <Input type="email" value={v.email} onChange={set("email")} />
           </Field>
+          <DuplicateWarning phone={v.phone} whatsapp={extra.whatsapp} email={v.email} exclude={lead?.id} />
+          <CustomerFieldsInputs v={extra} onChange={setExtra} phone={v.phone} />
           <Field label="Where did this lead come from?">
             <Select value={v.source} onChange={set("source")}>
               {sources.map((s) => <option key={s}>{s}</option>)}

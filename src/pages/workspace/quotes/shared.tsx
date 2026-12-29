@@ -81,9 +81,9 @@ export function quoteTotals(t: TotalsInput) {
 // Who the document is for: the client, else the lead.
 export function partyOf(q: Pick<Quote, "client_id" | "lead_id">, clients: Client[], leads: QuoteLead[]) {
   const c = q.client_id ? clients.find((x) => x.id === q.client_id) : undefined;
-  if (c) return { name: c.company_name, person: c.contact_person, address: c.address, phone: c.phone, email: c.email, gstin: c.gstin };
+  if (c) return { name: c.company_name, nameMl: c.name_ml, person: c.contact_person, address: c.address, phone: c.phone, email: c.email, gstin: c.gstin };
   const l = q.lead_id ? leads.find((x) => x.id === q.lead_id) : undefined;
-  if (l) return { name: l.company || l.name, person: l.company ? l.name : null, address: null, phone: l.phone, email: l.email, gstin: null };
+  if (l) return { name: l.company || l.name, nameMl: null as string | null, person: l.company ? l.name : null, address: null, phone: l.phone, email: l.email, gstin: null };
   return null;
 }
 
@@ -171,6 +171,7 @@ export function QuoteDocument({
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Prepared for</div>
           <div className="font-semibold">{party?.name}</div>
+          {party?.nameMl && <div lang="ml">{party.nameMl}</div>}
           {party?.person && <div>{party.person}</div>}
           {party?.address && <div className="whitespace-pre-line text-slate-600">{party.address}</div>}
           {(party?.phone || party?.email) && <div className="text-slate-600">{[party?.phone, party?.email].filter(Boolean).join(" · ")}</div>}

@@ -632,6 +632,13 @@ export type Database = {
       }
       clients: {
         Row: {
+          whatsapp: string | null
+          district: string | null
+          locality: string | null
+          pincode: string | null
+          industry: string | null
+          name_ml: string | null
+          assigned_to: string | null
           opening_balance: number
           opening_balance_date: string | null
           credit_limit: number | null
@@ -656,6 +663,13 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          assigned_to?: string | null
           opening_balance?: number
           opening_balance_date?: string | null
           credit_limit?: number | null
@@ -680,6 +694,13 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          assigned_to?: string | null
           opening_balance?: number
           opening_balance_date?: string | null
           credit_limit?: number | null
@@ -1416,6 +1437,12 @@ export type Database = {
       }
       leads: {
         Row: {
+          whatsapp: string | null
+          district: string | null
+          locality: string | null
+          pincode: string | null
+          industry: string | null
+          name_ml: string | null
           lost_at: string | null
           answers: Json
           assigned_to: string | null
@@ -1455,6 +1482,12 @@ export type Database = {
           lead_link_id: string | null
         }
         Insert: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
           lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
@@ -1494,6 +1527,12 @@ export type Database = {
           lead_link_id?: string | null
         }
         Update: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
           lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
@@ -2933,6 +2972,7 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          stage_labels: Json
           reminder_before_days: number | null
           reminder_on_due: boolean
           reminder_after_days: number[]
@@ -2981,6 +3021,7 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          stage_labels?: Json
           reminder_before_days?: number | null
           reminder_on_due?: boolean
           reminder_after_days?: number[]
@@ -3029,6 +3070,7 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          stage_labels?: Json
           reminder_before_days?: number | null
           reminder_on_due?: boolean
           reminder_after_days?: number[]
@@ -3327,6 +3369,10 @@ export type Database = {
       }
     }
     Functions: {
+      find_duplicates: {
+        Args: { p_ws: string; p_phone: string | null; p_email: string | null; p_exclude?: string | null }
+        Returns: { kind: string; id: string; name: string; status: string; owner: string | null }[]
+      }
       record_receipt: {
         Args: { p_workspace_id: string; p_receipt: Json; p_allocations?: Json }
         Returns: string

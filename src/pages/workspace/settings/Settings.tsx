@@ -10,6 +10,7 @@ import BranchesEditor from "./BranchesEditor";
 import NextNumbers from "./NextNumbers";
 import { UpiQr } from "../../../components/UpiQr";
 import { GST_STATUS, stateName, useGstStates } from "../../../lib/gst";
+import { DEFAULT_STAGE_LABEL, STAGES, applyStageLabels } from "../leads/leadShared";
 
 type Settings = Tables<"workspace_settings">;
 
@@ -44,6 +45,7 @@ type Form = Record<TextField, string> & Record<NumberField, string> & {
   reminder_on_due: boolean;
   reminder_after_days: string;
   reminder_message: string;
+  stage_labels: Record<string, string>;
 };
 
 function toForm(s: Settings): Form {
@@ -62,6 +64,8 @@ function toForm(s: Settings): Form {
   f.reminder_on_due = s.reminder_on_due ?? true;
   f.reminder_after_days = (s.reminder_after_days ?? []).join(", ");
   f.reminder_message = s.reminder_message ?? "";
+  const sl = (s.stage_labels && typeof s.stage_labels === "object" && !Array.isArray(s.stage_labels) ? s.stage_labels : {}) as Record<string, unknown>;
+  f.stage_labels = Object.fromEntries(STAGES.map((st) => [st.key, typeof sl[st.key] === "string" ? (sl[st.key] as string) : ""]));
   return f;
 }
 
@@ -182,6 +186,7 @@ export default function WorkspaceSettings() {
         reminder_on_due: form.reminder_on_due,
         reminder_after_days: [...new Set(form.reminder_after_days.split(/[^0-9]+/).map(Number).filter((n) => n > 0 && n <= 365))].sort((a, b) => a - b),
         reminder_message: blank(form.reminder_message),
+        stage_labels: Object.fromEntries(Object.entries(form.stage_labels).map(([k, v]) => [k, v.trim().slice(0, 30)]).filter(([, v]) => v)) as Json,
         notification_rules: { ...existing, ...form.rules } as Json,
         staff_manual_time: form.staff_manual_time,
       })
@@ -192,6 +197,7 @@ export default function WorkspaceSettings() {
     if (error) return setError(error.message);
     setSettings(data);
     setForm(toForm(data));
+    applyStageLabels(data.stage_labels);
     setSaved(true);
     setNumberVersion((v) => v + 1);
   }
@@ -321,6 +327,15 @@ export default function WorkspaceSettings() {
             <Textarea rows={3} disabled={readOnly} value={form.quote_terms} onChange={(e) => set("quote_terms", e.target.value)} />
           </Field>
         </div>
+      </Section>
+
+      <Section title="Lead stage names" hint="Rename the six lead stages to match how your team talks. Leave a box empty to keep the standard name. Won and Lost still count as won and lost in reports.">
+        {STAGES.map((st) => (
+          <Field key={st.key} label={DEFAULT_STAGE_LABEL[st.key]}>
+            <Input maxLength={30} disabled={readOnly} value={form.stage_labels[st.key] ?? ""} placeholder={DEFAULT_STAGE_LABEL[st.key]}
+              onChange={(e) => setForm({ ...form, stage_labels: { ...form.stage_labels, [st.key]: e.target.value } })} />
+          </Field>
+        ))}
       </Section>
 
       <Section title="Payment reminders" hint="The Payments page lists invoices that need a reminder; tap WhatsApp to send it.">

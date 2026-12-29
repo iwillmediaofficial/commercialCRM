@@ -12,6 +12,18 @@ export const STAGES: { key: Stage; label: string; tone: string; bar: string }[] 
 ];
 
 export const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.key, s.label])) as Record<Stage, string>;
+export const DEFAULT_STAGE_LABEL = { ...STAGE_LABEL };
+
+// A company can rename the six stages (workspace_settings.stage_labels). The keys stay the same.
+export function applyStageLabels(labels: unknown) {
+  const l = (labels && typeof labels === "object" ? labels : {}) as Record<string, unknown>;
+  for (const st of STAGES) {
+    const v = typeof l[st.key] === "string" ? (l[st.key] as string).trim() : "";
+    st.label = v || DEFAULT_STAGE_LABEL[st.key];
+    STAGE_LABEL[st.key] = st.label;
+  }
+}
+
 export const STAGE_TONE = Object.fromEntries(STAGES.map((s) => [s.key, s.tone])) as Record<Stage, string>;
 
 export const SOURCES = ["Meta Ads", "Website", "Referral", "Cold Call", "Lead form", "WhatsApp", "Other"];

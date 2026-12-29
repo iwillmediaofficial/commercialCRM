@@ -20,7 +20,7 @@ import { Alert, Badge, Button, Card, Drawer, Empty, Field, Input, Modal, Select,
 // ---------------------------------------------------------------------------
 export type InvoiceRow = Database["public"]["Views"]["invoices_with_status"]["Row"];
 export type Settings = Tables<"workspace_settings">;
-export type Client = Pick<Tables<"clients">, "id" | "company_name" | "contact_person" | "email" | "phone" | "address" | "gstin" | "status" | "credit_days">;
+export type Client = Pick<Tables<"clients">, "id" | "company_name" | "contact_person" | "email" | "phone" | "address" | "gstin" | "status" | "credit_days" | "name_ml">;
 export type Item = Tables<"invoice_items">;
 export type Payment = Tables<"invoice_payments">;
 export type DisplayStatus = "draft" | "pending" | "partial" | "paid" | "overdue" | "issued" | "cancelled";
@@ -140,7 +140,7 @@ export function useBillingBasics() {
         supabase.from("workspace_settings").select("*").eq("workspace_id", workspace.id).maybeSingle(),
         supabase
           .from("clients")
-          .select("id, company_name, contact_person, email, phone, address, gstin, status, credit_days")
+          .select("id, company_name, contact_person, email, phone, address, gstin, status, credit_days, name_ml")
           .eq("workspace_id", workspace.id)
           .order("company_name"),
       ]);
@@ -740,6 +740,7 @@ export function InvoiceDocument({ invoice, items, client, settings, branch, stat
         <div>
           <div className="text-xs font-semibold uppercase text-slate-500">Bill to</div>
           <div className="font-medium">{client?.company_name}</div>
+          {client?.name_ml && <div lang="ml">{client.name_ml}</div>}
           {client?.contact_person && <div>{client.contact_person}</div>}
           {client?.address && <div className="whitespace-pre-line text-slate-600">{client.address}</div>}
           {[client?.phone, client?.email].filter(Boolean).length > 0 && (

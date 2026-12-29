@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { applyStageLabels } from "./leads/leadShared";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { supabase, type Tables } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -43,7 +44,7 @@ export default function WorkspaceLayout() {
       const memberRole = memberships.find((m) => m.workspace_id === ws.id)?.role ?? null;
       const [{ data: status }, { data: settings }, { data: open }] = await Promise.all([
         supabase.rpc("workspace_status", { ws: ws.id }),
-        supabase.from("workspace_settings").select("logo_path").eq("workspace_id", ws.id).maybeSingle(),
+        supabase.from("workspace_settings").select("logo_path, stage_labels").eq("workspace_id", ws.id).maybeSingle(),
         // The Super Admin acting as this company's owner.
         !memberRole && isPlatformAdmin
           ? supabase.from("support_sessions").select("expires_at").eq("workspace_id", ws.id)
@@ -53,6 +54,7 @@ export default function WorkspaceLayout() {
       ]);
       if (cancelled) return;
       setLogoPath(settings?.logo_path ?? null);
+      applyStageLabels(settings?.stage_labels);
       const { plan, ...workspace } = ws as Tables<"workspaces"> & { plan: Tables<"plans"> | null };
       const support = open ? { until: open.expires_at } : null;
       const role = memberRole ?? (support ? "owner" : null);

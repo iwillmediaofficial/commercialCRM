@@ -6,7 +6,7 @@
    600 is the button/link shade because it reads better under small white text.
    The sidebar is the logo navy. */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Malayalam", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --color-brand-50: #e6f4f2;
   --color-brand-100: #c8ebe6;
