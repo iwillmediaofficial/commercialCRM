@@ -632,6 +632,10 @@ export type Database = {
       }
       clients: {
         Row: {
+          opening_balance: number
+          opening_balance_date: string | null
+          credit_limit: number | null
+          credit_days: number | null
           ad_platforms: string[]
           address: string | null
           company_name: string
@@ -652,6 +656,10 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          opening_balance?: number
+          opening_balance_date?: string | null
+          credit_limit?: number | null
+          credit_days?: number | null
           ad_platforms?: string[]
           address?: string | null
           company_name: string
@@ -672,6 +680,10 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          opening_balance?: number
+          opening_balance_date?: string | null
+          credit_limit?: number | null
+          credit_days?: number | null
           ad_platforms?: string[]
           address?: string | null
           company_name?: string
@@ -820,6 +832,7 @@ export type Database = {
       }
       invoice_payments: {
         Row: {
+          receipt_id: string | null
           amount: number
           created_at: string
           id: string
@@ -832,6 +845,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          receipt_id?: string | null
           amount: number
           created_at?: string
           id?: string
@@ -844,6 +858,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          receipt_id?: string | null
           amount?: number
           created_at?: string
           id?: string
@@ -881,6 +896,8 @@ export type Database = {
       }
       invoices: {
         Row: {
+          last_reminded_at: string | null
+          reminder_count: number
           doc_kind: string
           supply_state: string | null
           original_invoice_id: string | null
@@ -920,6 +937,8 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          last_reminded_at?: string | null
+          reminder_count?: number
           doc_kind?: string
           supply_state?: string | null
           original_invoice_id?: string | null
@@ -959,6 +978,8 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          last_reminded_at?: string | null
+          reminder_count?: number
           doc_kind?: string
           supply_state?: string | null
           original_invoice_id?: string | null
@@ -1981,6 +2002,54 @@ export type Database = {
         }
         Relationships: []
       }
+      receipts: {
+        Row: {
+          amount: number
+          branch_id: string | null
+          client_id: string
+          created_at: string
+          id: string
+          kind: string
+          method: Database["public"]["Enums"]["payment_mode"]
+          notes: string | null
+          number: string | null
+          received_on: string
+          recorded_by: string | null
+          reference_no: string | null
+          workspace_id: string
+        }
+        Insert: {
+          amount: number
+          branch_id?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          kind?: string
+          method: Database["public"]["Enums"]["payment_mode"]
+          notes?: string | null
+          number?: string | null
+          received_on?: string
+          recorded_by?: string | null
+          reference_no?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          method?: Database["public"]["Enums"]["payment_mode"]
+          notes?: string | null
+          number?: string | null
+          received_on?: string
+          recorded_by?: string | null
+          reference_no?: string | null
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       recurring_bills: {
         Row: {
           amount: number
@@ -2861,6 +2930,10 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          reminder_before_days: number | null
+          reminder_on_due: boolean
+          reminder_after_days: number[]
+          reminder_message: string | null
           quote_valid_days: number
           quote_terms: string | null
           quote_template: string
@@ -2905,6 +2978,10 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          reminder_before_days?: number | null
+          reminder_on_due?: boolean
+          reminder_after_days?: number[]
+          reminder_message?: string | null
           quote_valid_days?: number
           quote_terms?: string | null
           quote_template?: string
@@ -2949,6 +3026,10 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          reminder_before_days?: number | null
+          reminder_on_due?: boolean
+          reminder_after_days?: number[]
+          reminder_message?: string | null
           quote_valid_days?: number
           quote_terms?: string | null
           quote_template?: string
@@ -3093,6 +3174,25 @@ export type Database = {
       }
     }
     Views: {
+      client_balances: {
+        Row: {
+          advance: number | null
+          balance: number | null
+          billed: number | null
+          client_id: string | null
+          company_name: string | null
+          credit_days: number | null
+          credit_limit: number | null
+          credited: number | null
+          opening_balance: number | null
+          opening_balance_date: string | null
+          opening_due: number | null
+          received: number | null
+          refunded: number | null
+          workspace_id: string | null
+        }
+        Relationships: []
+      }
       invoices_with_status: {
         Row: {
           doc_kind: string | null
@@ -3224,6 +3324,30 @@ export type Database = {
       }
     }
     Functions: {
+      record_receipt: {
+        Args: { p_workspace_id: string; p_receipt: Json; p_allocations?: Json }
+        Returns: string
+      }
+      apply_advance: {
+        Args: { p_invoice: string; p_amount: number }
+        Returns: number
+      }
+      record_refund: {
+        Args: { p_workspace_id: string; p_refund: Json }
+        Returns: string
+      }
+      client_ledger: {
+        Args: { p_client: string }
+        Returns: { entry_date: string | null; entry_type: string; doc_id: string | null; number: string | null; details: string; debit: number; credit: number }[]
+      }
+      cash_book: {
+        Args: { p_workspace_id: string; p_from: string; p_to: string; p_branch?: string | null }
+        Returns: { method: Database["public"]["Enums"]["payment_mode"]; opening: number; money_in: number; money_out: number; closing: number }[]
+      }
+      mark_invoice_reminded: {
+        Args: { p_invoice: string }
+        Returns: undefined
+      }
       save_quote: {
         Args: { p_workspace_id: string; p_quote_id: string | null; p_header: Json; p_items: Json; p_mark_sent?: boolean }
         Returns: string
@@ -3543,7 +3667,7 @@ export type Database = {
     Enums: {
       billing_period: "monthly" | "quarterly" | "half_yearly" | "yearly"
       member_role: "owner" | "admin" | "staff"
-      payment_mode: "bank_transfer" | "upi" | "cheque" | "cash" | "other"
+      payment_mode: "bank_transfer" | "upi" | "cheque" | "cash" | "card" | "other"
       pin_purpose: "signup" | "reset" | "platform_admin"
       request_status: "pending" | "approved" | "rejected"
       subscription_state: "trial" | "active" | "suspended"
@@ -3676,7 +3800,7 @@ export const Constants = {
     Enums: {
       billing_period: ["monthly", "quarterly", "half_yearly", "yearly"],
       member_role: ["owner", "admin", "staff"],
-      payment_mode: ["bank_transfer", "upi", "cheque", "cash", "other"],
+      payment_mode: ["bank_transfer", "upi", "cheque", "cash", "card", "other"],
       pin_purpose: ["signup", "reset", "platform_admin"],
       request_status: ["pending", "approved", "rejected"],
       subscription_state: ["trial", "active", "suspended"],

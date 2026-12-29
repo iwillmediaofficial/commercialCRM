@@ -5,7 +5,8 @@ import { useAuth } from "../../../lib/auth";
 import { useMembers, nameOf } from "../../../lib/members";
 import { Attachments, StoredImage } from "../../../components/Files";
 import { MODE_LABEL, date, inr } from "../../../lib/format";
-import { Badge, Button, Drawer, Empty, Spinner } from "../../../components/ui";
+import { Alert, Badge, Button, Drawer, Empty, Field, Input, Spinner } from "../../../components/ui";
+import { balanceText, ReceiptModal, RefundModal, StatementModal, useClientBalance } from "../payments/shared";
 import { platformLabel } from "./platforms";
 
 type Client = Tables<"clients">;
@@ -61,7 +62,7 @@ export default function ClientDrawer({ client, onClose, onEdit }: { client: Clie
         </>
       )}
       {tab === "work" && <WorkTab clientId={client.id} />}
-      {tab === "invoices" && <InvoicesTab clientId={client.id} />}
+      {tab === "invoices" && <InvoicesTab client={client} />}
       {tab === "adfunds" && <AdFundsTab client={client} />}
       {tab === "leads" && <LeadsTab clientId={client.id} />}
     </Drawer>
@@ -183,7 +184,92 @@ const INVOICE_STATUS: Record<string, [string, string]> = {
   cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
 };
 
-function InvoicesTab({ clientId }: { clientId: string }) {
+function AccountBox({ client }: { client: Client }) {
+  const { workspace, canWrite, isAdmin } = useWorkspace();
+  const [version, setVersion] = useState(0);
+  const bal = useClientBalance(client.id, version);
+  const [modal, setModal] = useState<"" | "receive" | "refund" | "statement" | "terms">("");
+  const [settings, setSettings] = useState<Tables<"workspace_settings"> | null>(null);
+  const [terms, setTerms] = useState({
+    opening_balance: String(client.opening_balance ?? 0),
+    opening_balance_date: client.opening_balance_date ?? "",
+    credit_limit: client.credit_limit == null ? "" : String(client.credit_limit),
+    credit_days: client.credit_days == null ? "" : String(client.credit_days),
+  });
+  const [error, setError] = useState("");
+  useEffect(() => {
+    supabase.from("workspace_settings").select("*").eq("workspace_id", workspace.id).maybeSingle().then(({ data }) => setSettings(data));
+  }, [workspace.id]);
+  const can = canWrite && isAdmin;
+  const done = () => {
+    setModal("");
+    setVersion((v) => v + 1);
+  };
+  async function saveTerms() {
+    setError("");
+    const { error } = await supabase
+      .from("clients")
+      .update({
+        opening_balance: Number(terms.opening_balance) || 0,
+        opening_balance_date: terms.opening_balance_date || null,
+        credit_limit: terms.credit_limit === "" ? null : Number(terms.credit_limit),
+        credit_days: terms.credit_days === "" ? null : Number(terms.credit_days),
+      })
+      .eq("workspace_id", workspace.id)
+      .eq("id", client.id);
+    if (error) return setError(error.message);
+    done();
+  }
+  const balance = Number(bal?.balance ?? 0);
+  const over = bal?.credit_limit != null && balance > Number(bal.credit_limit);
+  return (
+    <section className="space-y-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+      {error && <Alert>{error}</Alert>}
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Account balance" value={balanceText(balance)} tone={balance > 0 ? "text-red-600" : balance < 0 ? "text-emerald-700" : undefined} />
+        <Stat label="Advance to use" value={inr(bal?.advance ?? 0)} />
+        <Stat label="Opening balance" value={inr(bal?.opening_balance ?? 0)} />
+      </div>
+      <div className="text-xs text-slate-500">
+        {bal?.credit_days != null && `Credit ${bal.credit_days} days · `}
+        {bal?.credit_limit != null && `Credit limit ${inr(bal.credit_limit)}`}
+        {over && <span className="text-red-600"> · over the limit</span>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {can && <Button onClick={() => setModal("receive")}>Receive payment</Button>}
+        {can && <Button variant="secondary" onClick={() => setModal("refund")}>Refund</Button>}
+        <Button variant="secondary" onClick={() => setModal("statement")}>Statement</Button>
+        {can && <Button variant="secondary" onClick={() => setModal(modal === "terms" ? "" : "terms")}>Opening balance & credit</Button>}
+      </div>
+      {modal === "terms" && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field label="Opening balance they owe (₹)" hint="Money owed from before you started using IWILLCRM. Advance they paid before? Record it as a receipt instead.">
+            <Input type="number" min="0" step="0.01" value={terms.opening_balance} onChange={(e) => setTerms({ ...terms, opening_balance: e.target.value })} />
+          </Field>
+          <Field label="As on date">
+            <Input type="date" value={terms.opening_balance_date} onChange={(e) => setTerms({ ...terms, opening_balance_date: e.target.value })} />
+          </Field>
+          <Field label="Credit limit (₹)" hint="Leave empty for no limit.">
+            <Input type="number" min="0" step="1" value={terms.credit_limit} onChange={(e) => setTerms({ ...terms, credit_limit: e.target.value })} />
+          </Field>
+          <Field label="Credit days" hint="New invoices for this client get this many days to pay.">
+            <Input type="number" min="0" max="365" value={terms.credit_days} onChange={(e) => setTerms({ ...terms, credit_days: e.target.value })} />
+          </Field>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button onClick={saveTerms}>Save</Button>
+            <Button variant="secondary" onClick={() => setModal("")}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      {modal === "receive" && <ReceiptModal clients={[client]} clientId={client.id} onClose={() => setModal("")} onSaved={done} />}
+      {modal === "refund" && <RefundModal clients={[client]} clientId={client.id} onClose={() => setModal("")} onSaved={done} />}
+      {modal === "statement" && <StatementModal client={client} settings={settings} onClose={() => setModal("")} />}
+    </section>
+  );
+}
+
+function InvoicesTab({ client }: { client: Client }) {
+  const clientId = client.id;
   const { workspace } = useWorkspace();
   const data = useOnce(async () => {
     const { data: inv } = await supabase
@@ -214,6 +300,7 @@ function InvoicesTab({ clientId }: { clientId: string }) {
 
   return (
     <div className="space-y-5">
+      <AccountBox client={client} />
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Billed" value={inr(billed)} />
         <Stat label="Received" value={inr(paid)} />

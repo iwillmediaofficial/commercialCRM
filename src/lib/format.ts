@@ -16,6 +16,7 @@ export const MODES: [PaymentMode, string][] = [
   ["upi", "UPI"],
   ["cheque", "Cheque"],
   ["cash", "Cash"],
+  ["card", "Card"],
   ["other", "Other"],
 ];
 export const MODE_LABEL = Object.fromEntries(MODES) as Record<PaymentMode, string>;

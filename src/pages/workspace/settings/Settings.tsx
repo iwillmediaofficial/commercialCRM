@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { DEFAULT_REMINDER } from "../payments/shared";
 import { supabase, type Tables } from "../../../lib/supabase";
 import type { Json } from "../../../lib/database.types";
 import { useWorkspace } from "../../../lib/workspace";
@@ -39,6 +40,10 @@ type Form = Record<TextField, string> & Record<NumberField, string> & {
   staff_manual_time: boolean;
   number_by_fy: boolean;
   number_by_branch: boolean;
+  reminder_before_days: string;
+  reminder_on_due: boolean;
+  reminder_after_days: string;
+  reminder_message: string;
 };
 
 function toForm(s: Settings): Form {
@@ -53,6 +58,10 @@ function toForm(s: Settings): Form {
   f.staff_manual_time = !!s.staff_manual_time;
   f.number_by_fy = !!s.number_by_fy;
   f.number_by_branch = !!s.number_by_branch;
+  f.reminder_before_days = s.reminder_before_days == null ? "" : String(s.reminder_before_days);
+  f.reminder_on_due = s.reminder_on_due ?? true;
+  f.reminder_after_days = (s.reminder_after_days ?? []).join(", ");
+  f.reminder_message = s.reminder_message ?? "";
   return f;
 }
 
@@ -169,6 +178,10 @@ export default function WorkspaceSettings() {
         quote_valid_days: Number(form.quote_valid_days) || 0,
         quote_terms: blank(form.quote_terms),
         quote_template: form.quote_template || "standard",
+        reminder_before_days: form.reminder_before_days === "" ? null : Math.min(30, Math.max(1, Number(form.reminder_before_days) || 1)),
+        reminder_on_due: form.reminder_on_due,
+        reminder_after_days: [...new Set(form.reminder_after_days.split(/[^0-9]+/).map(Number).filter((n) => n > 0 && n <= 365))].sort((a, b) => a - b),
+        reminder_message: blank(form.reminder_message),
         notification_rules: { ...existing, ...form.rules } as Json,
         staff_manual_time: form.staff_manual_time,
       })
@@ -306,6 +319,23 @@ export default function WorkspaceSettings() {
         <div className="sm:col-span-2">
           <Field label="Default terms" hint="Filled in on new estimates. For example delivery time, advance and warranty.">
             <Textarea rows={3} disabled={readOnly} value={form.quote_terms} onChange={(e) => set("quote_terms", e.target.value)} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Payment reminders" hint="The Payments page lists invoices that need a reminder; tap WhatsApp to send it.">
+        <Field label="Days before the due date" hint="Leave empty for none.">
+          <Input type="number" min={1} max={30} disabled={readOnly} value={form.reminder_before_days} onChange={(e) => setForm({ ...form, reminder_before_days: e.target.value })} />
+        </Field>
+        <Field label="Days after the due date" hint="Comma separated, e.g. 3, 7, 15">
+          <Input disabled={readOnly} value={form.reminder_after_days} onChange={(e) => setForm({ ...form, reminder_after_days: e.target.value })} />
+        </Field>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" disabled={readOnly} checked={form.reminder_on_due} onChange={(e) => setForm({ ...form, reminder_on_due: e.target.checked })} /> Also remind on the due date
+        </label>
+        <div className="sm:col-span-2">
+          <Field label="Message" hint="You can use {client}, {invoice}, {amount}, {due}, {when}, {upi} and {company}. Leave empty for the standard message.">
+            <Textarea rows={3} disabled={readOnly} value={form.reminder_message} placeholder={DEFAULT_REMINDER} onChange={(e) => setForm({ ...form, reminder_message: e.target.value })} />
           </Field>
         </div>
       </Section>

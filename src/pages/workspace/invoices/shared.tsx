@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { supabase, type Tables } from "../../../lib/supabase";
 import type { Database } from "../../../lib/database.types";
-import { useAuth } from "../../../lib/auth";
 import { useWorkspace } from "../../../lib/workspace";
-import { date, inr, MODE_LABEL, MODES, type PaymentMode } from "../../../lib/format";
+import { date, inr, MODE_LABEL } from "../../../lib/format";
 import { useFileUrl } from "../../../lib/files";
 import { Attachments } from "../../../components/Files";
 import { ProductPicker } from "../../../components/ProductPicker";
 import { UpiQr } from "../../../components/UpiQr";
+import { AdvanceModal, ReceiptModal, useClientBalance } from "../payments/shared";
 import { useBranches } from "../../../lib/branches";
 import { rateBeforeTax, specLines, type CatalogItem } from "../../../lib/catalog";
 import { stateName, useGstStates, type GstState } from "../../../lib/gst";
@@ -20,7 +20,7 @@ import { Alert, Badge, Button, Card, Drawer, Empty, Field, Input, Modal, Select,
 // ---------------------------------------------------------------------------
 export type InvoiceRow = Database["public"]["Views"]["invoices_with_status"]["Row"];
 export type Settings = Tables<"workspace_settings">;
-export type Client = Pick<Tables<"clients">, "id" | "company_name" | "contact_person" | "email" | "phone" | "address" | "gstin" | "status">;
+export type Client = Pick<Tables<"clients">, "id" | "company_name" | "contact_person" | "email" | "phone" | "address" | "gstin" | "status" | "credit_days">;
 export type Item = Tables<"invoice_items">;
 export type Payment = Tables<"invoice_payments">;
 export type DisplayStatus = "draft" | "pending" | "partial" | "paid" | "overdue" | "issued" | "cancelled";
@@ -140,7 +140,7 @@ export function useBillingBasics() {
         supabase.from("workspace_settings").select("*").eq("workspace_id", workspace.id).maybeSingle(),
         supabase
           .from("clients")
-          .select("id, company_name, contact_person, email, phone, address, gstin, status")
+          .select("id, company_name, contact_person, email, phone, address, gstin, status, credit_days")
           .eq("workspace_id", workspace.id)
           .order("company_name"),
       ]);
@@ -232,7 +232,8 @@ export function InvoiceEditor({
 }) {
   const { workspace } = useWorkspace();
   const states = useGstStates();
-  const terms = settings?.default_payment_terms_days ?? 15;
+  const defaultTerms = settings?.default_payment_terms_days ?? 15;
+  const termsFor = (clientId: string) => clients.find((c) => c.id === clientId)?.credit_days ?? defaultTerms;
   const gstOn = (settings?.gst_status ?? "regular") === "regular";
   const taxDefault = gstOn ? String(settings?.default_tax_rate ?? 18) : "0";
   const blankItem = (): ItemDraft => ({ description: "", hsn_sac: "", quantity: "1", rate: "", discount_percent: "", tax_rate: taxDefault });
@@ -247,7 +248,7 @@ export function InvoiceEditor({
     client_id: note?.original.client_id ?? defaultClientId ?? "",
     invoice_number: "",
     issue_date: todayIso(),
-    due_date: note ? todayIso() : addDays(todayIso(), terms),
+    due_date: note ? todayIso() : addDays(todayIso(), termsFor(defaultClientId ?? "")),
     supply_state: note?.original.supply_state ?? settings?.state_code ?? "",
     place_text: "",
     discount_amount: "",
@@ -472,7 +473,7 @@ export function InvoiceEditor({
             </Field>
           )}
           <Field label="Client">
-            <Select required value={form.client_id} disabled={isNote} onChange={(e) => setForm({ ...form, client_id: e.target.value })}>
+            <Select required value={form.client_id} disabled={isNote} onChange={(e) => setForm({ ...form, client_id: e.target.value, due_date: dueTouched || isNote || !!invoiceId || !form.issue_date ? form.due_date : addDays(form.issue_date, termsFor(e.target.value)) })}>
               <option value="">Choose a client…</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -491,12 +492,12 @@ export function InvoiceEditor({
               required
               value={form.issue_date}
               onChange={(e) =>
-                setForm({ ...form, issue_date: e.target.value, due_date: dueTouched || !e.target.value || isNote ? form.due_date : addDays(e.target.value, terms) })
+                setForm({ ...form, issue_date: e.target.value, due_date: dueTouched || !e.target.value || isNote ? form.due_date : addDays(e.target.value, termsFor(form.client_id)) })
               }
             />
           </Field>
           {kind !== "credit_note" && (
-            <Field label="Due date" hint={isNote ? undefined : `Default: ${terms} days after the issue date.`}>
+            <Field label="Due date" hint={isNote ? undefined : `Default: ${termsFor(form.client_id)} days after the issue date.`}>
               <Input
                 type="date"
                 required
@@ -655,89 +656,6 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
       <span className="text-slate-500">{label}</span>
       <span>{value}</span>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Record payment
-// ---------------------------------------------------------------------------
-export function PaymentModal({ invoice, onClose, onSaved }: { invoice: InvoiceRow; onClose: () => void; onSaved: () => void }) {
-  const { workspace } = useWorkspace();
-  const { session } = useAuth();
-  const balance = Number(invoice.balance_due ?? 0);
-  const [form, setForm] = useState({
-    amount: balance ? String(balance) : "",
-    paid_on: todayIso(),
-    method: "bank_transfer" as PaymentMode,
-    reference_no: "",
-    notes: "",
-  });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit() {
-    setError("");
-    const amount = Number(form.amount);
-    if (!(amount > 0)) return setError("Enter an amount above zero.");
-    if (amount > balance) return setError(`This is more than the balance due (${inr(balance)}).`);
-    setBusy(true);
-    const { error } = await supabase.from("invoice_payments").insert({
-      invoice_id: invoice.id!,
-      workspace_id: workspace.id,
-      amount,
-      paid_on: form.paid_on,
-      method: form.method,
-      reference_no: form.reference_no.trim() || null,
-      notes: form.notes.trim() || null,
-      recorded_by: session?.user.id ?? null,
-    });
-    setBusy(false);
-    if (error) return setError(error.message);
-    onSaved();
-  }
-
-  const over = Number(form.amount) > balance && balance > 0;
-  return (
-    <Modal title={`Record payment · ${invNo(invoice)}`} onClose={onClose}>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        {error && <Alert>{error}</Alert>}
-        <p className="text-sm text-slate-500">
-          Total {inr(invoice.total)} · Paid {inr(invoice.amount_paid)} · <span className="font-medium text-slate-700">Balance {inr(balance)}</span>
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Amount (₹)" hint={over ? "This is more than the balance due, so it can't be saved." : undefined}>
-            <Input type="number" min="0.01" max={balance || undefined} step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-          </Field>
-          <Field label="Paid on">
-            <Input type="date" required value={form.paid_on} onChange={(e) => setForm({ ...form, paid_on: e.target.value })} />
-          </Field>
-          <Field label="Payment method">
-            <Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as PaymentMode })}>
-              {MODES.map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="UTR / reference no.">
-            <Input value={form.reference_no} onChange={(e) => setForm({ ...form, reference_no: e.target.value })} placeholder="e.g. UTR or cheque number" />
-          </Field>
-        </div>
-        <Field label="Notes">
-          <Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-        </Field>
-        <p className="text-xs text-slate-500">Got a receipt or screenshot? Attach it to the invoice under Files.</p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={busy}>Save payment</Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
@@ -1121,7 +1039,8 @@ export function InvoiceView({
 }) {
   const { workspace, canWrite, isAdmin } = useWorkspace();
   const canEdit = canWrite && isAdmin;
-  const [mode, setMode] = useState<"view" | "edit" | "pay" | "print" | "credit_note" | "debit_note">(startWith);
+  const [mode, setMode] = useState<"view" | "edit" | "pay" | "advance" | "print" | "credit_note" | "debit_note">(startWith);
+  const [balVersion, setBalVersion] = useState(0);
   const states = useGstStates();
   const { branches } = useBranches(workspace.id);
   const [related, setRelated] = useState<InvoiceRow[]>([]);
@@ -1130,6 +1049,7 @@ export function InvoiceView({
   const [items, setItems] = useState<Item[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
+  const clientBal = useClientBalance(invoice?.client_id, balVersion);
 
   const load = useCallback(async () => {
     const [{ data: inv, error: e }, { data: its }, { data: pays }] = await Promise.all([
@@ -1156,6 +1076,7 @@ export function InvoiceView({
 
   const changed = () => {
     load();
+    setBalVersion((v) => v + 1);
     onChanged();
   };
 
@@ -1185,9 +1106,23 @@ export function InvoiceView({
     );
   if (mode === "pay")
     return (
-      <PaymentModal
-        invoice={invoice}
+      <ReceiptModal
+        clients={clients}
+        clientId={invoice.client_id}
+        invoiceId={invoice.id}
         onClose={() => (startWith === "pay" ? onClose() : setMode("view"))}
+        onSaved={() => {
+          changed();
+          setMode("view");
+        }}
+      />
+    );
+  if (mode === "advance")
+    return (
+      <AdvanceModal
+        invoice={invoice}
+        advance={Number(clientBal?.advance ?? 0)}
+        onClose={() => setMode("view")}
         onSaved={() => {
           changed();
           setMode("view");
@@ -1234,7 +1169,7 @@ export function InvoiceView({
   }
 
   async function deletePayment(p: Payment) {
-    if (!confirm(`Delete the payment of ${inr(p.amount)} from ${date(p.paid_on)}?`)) return;
+    if (!confirm(p.receipt_id ? `Take ${inr(p.amount)} off this invoice? The money stays with the client as advance.` : `Delete the payment of ${inr(p.amount)} from ${date(p.paid_on)}?`)) return;
     setError("");
     const { error } = await supabase.from("invoice_payments").delete().eq("workspace_id", workspace.id).eq("id", p.id);
     if (error) return setError(error.message);
@@ -1304,7 +1239,7 @@ export function InvoiceView({
                   </div>
                   {canEdit && (
                     <button className="text-xs text-red-600 hover:underline" onClick={() => deletePayment(p)}>
-                      Delete
+                      {p.receipt_id ? "Remove" : "Delete"}
                     </button>
                   )}
                 </li>
@@ -1357,7 +1292,12 @@ export function InvoiceView({
           {canEdit && invoice.status === "draft" && !payments.length && <Button variant="danger" onClick={deleteDraft}>Delete draft</Button>}
           {canEdit && invoice.status === "pending" && <Button variant="danger" onClick={() => setStatus("cancelled")}>Cancel</Button>}
           {canEdit && invoice.status !== "cancelled" && kind !== "credit_note" && Number(invoice.balance_due) > 0 && (
-            <Button onClick={() => setMode("pay")}>Record payment</Button>
+            <>
+              {Number(clientBal?.advance ?? 0) > 0 && (
+                <Button variant="secondary" onClick={() => setMode("advance")}>Use advance ({inr(clientBal?.advance)})</Button>
+              )}
+              <Button onClick={() => setMode("pay")}>Record payment</Button>
+            </>
           )}
         </div>
       </div>
