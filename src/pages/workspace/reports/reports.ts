@@ -124,6 +124,16 @@ async function moneyIn(c: Ctx, from: string | null, to: string) {
   return out.filter((m) => docOk(c, m.staff, m.branch));
 }
 
+type ExpRec = { id: string; expense_date: string; category: string; vendor: string | null; amount: number; tax_amount: number; method: PaymentMode; branch_id: string | null; submitted_by: string | null; description: string | null };
+async function expensesIn(c: Ctx, from: string | null, to: string) {
+  const list = await fetchAll<ExpRec>((a, b) => {
+    let q = supabase.from("expenses").select("id, expense_date, category, vendor, amount, tax_amount, method, branch_id, submitted_by, description").eq("workspace_id", c.ws).eq("status", "approved").lte("expense_date", to);
+    if (from) q = q.gte("expense_date", from);
+    return q.order("expense_date").range(a, b);
+  });
+  return list.filter((e) => !c.branch || e.branch_id === c.branch);
+}
+
 export const REPORTS: ReportDef[] = [
   // ---------------------------------------------------------------- Leads
   {
@@ -458,22 +468,55 @@ export const REPORTS: ReportDef[] = [
     id: "cashflow",
     title: "Cash flow report",
     section: "Money",
-    dateUsed: "Payment and refund date",
+    dateUsed: "Payment, refund and expense date",
     async load(c) {
-      const list = await moneyIn(c, c.from, c.to);
-      const rows: Row[] = list.map((m) => ({
-        date: m.date, number: m.number ?? "Payment", what: m.kind === "refund" ? "Refund to client" : "Received from client", customer: c.clientName(m.client_id),
-        mode: MODE_LABEL[m.method], money_in: m.kind === "refund" ? 0 : m.amount, money_out: m.kind === "refund" ? m.amount : 0, net: m.kind === "refund" ? -m.amount : m.amount, _link: "payments",
-      }));
+      const [list, exp] = await Promise.all([moneyIn(c, c.from, c.to), expensesIn(c, c.from, c.to)]);
+      const rows: Row[] = [
+        ...list.map((m) => ({
+          date: m.date, number: m.number ?? "Payment", what: m.kind === "refund" ? "Refund to client" : "Received from client", customer: c.clientName(m.client_id),
+          mode: MODE_LABEL[m.method], money_in: m.kind === "refund" ? 0 : m.amount, money_out: m.kind === "refund" ? m.amount : 0, net: m.kind === "refund" ? -m.amount : m.amount, _link: "payments",
+        })),
+        ...exp.map((e) => ({
+          date: e.expense_date, number: "Expense", what: `Expense: ${e.category}`, customer: e.vendor ?? "",
+          mode: MODE_LABEL[e.method], money_in: 0, money_out: Number(e.amount), net: -Number(e.amount), _link: `expenses?open=${e.id}`,
+        })),
+      ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
       const inn = rows.reduce((s, r) => s + Number(r.money_in), 0);
       const out = rows.reduce((s, r) => s + Number(r.money_out), 0);
       return {
         tiles: [{ label: "Money in", value: inr0(inn) }, { label: "Money out", value: inr0(out) }, { label: "Net", value: inr0(inn - out) }],
-        cols: [{ key: "date", label: "Date" }, { key: "number", label: "Number" }, { key: "what", label: "Entry" }, { key: "customer", label: "Customer" }, { key: "mode", label: "Mode" }, { key: "money_in", label: "In", money: true }, { key: "money_out", label: "Out", money: true }],
+        cols: [{ key: "date", label: "Date" }, { key: "number", label: "Number" }, { key: "what", label: "Entry" }, { key: "customer", label: "Customer / vendor" }, { key: "mode", label: "Mode" }, { key: "money_in", label: "In", money: true }, { key: "money_out", label: "Out", money: true }],
         rows,
         groups: [byDay("date"), byMonth("date"), g("mode", "Mode", (r) => String(r.mode)), g("what", "Entry", (r) => String(r.what))],
         sum: ["net", "money_in", "money_out"],
-        note: "Expenses join money out once the Expenses module is added.",
+        note: "Money out = refunds to clients plus approved expenses (by expense date).",
+      };
+    },
+  },
+  {
+    id: "expenses",
+    title: "Expense report",
+    section: "Money",
+    dateUsed: "Expense date (approved only)",
+    async load(c) {
+      const list = (await expensesIn(c, c.from, c.to)).filter((e) => !c.staff || e.submitted_by === c.staff);
+      const rows: Row[] = list.map((e) => ({
+        date: e.expense_date, category: e.category, vendor: e.vendor ?? "–", note: e.description ?? "", mode: MODE_LABEL[e.method], branch: c.branchName(e.branch_id),
+        staff: c.name(e.submitted_by) || "–", gst: Number(e.tax_amount), amount: Number(e.amount), _link: `expenses?open=${e.id}`,
+      }));
+      const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+      const top = Object.entries(rows.reduce<Record<string, number>>((m, r) => ((m[String(r.category)] = (m[String(r.category)] ?? 0) + Number(r.amount)), m), {})).sort((a, b) => b[1] - a[1])[0];
+      return {
+        tiles: [
+          { label: "Spent", value: inr0(total) },
+          { label: "GST paid", value: inr0(rows.reduce((s, r) => s + Number(r.gst), 0)) },
+          { label: "Biggest category", value: top ? `${top[0]} (${inr0(top[1])})` : "–" },
+          { label: "Expenses", value: String(rows.length) },
+        ],
+        cols: [{ key: "date", label: "Date" }, { key: "category", label: "Category" }, { key: "vendor", label: "Vendor" }, { key: "mode", label: "Mode" }, { key: "staff", label: "By" }, { key: "gst", label: "GST", money: true }, { key: "amount", label: "Amount", money: true }],
+        rows,
+        groups: [g("category", "Category", (r) => String(r.category), "value"), g("vendor", "Vendor", (r) => String(r.vendor), "value"), g("branch", "Branch", (r) => String(r.branch)), g("mode", "Mode", (r) => String(r.mode)), g("staff", "Staff", (r) => String(r.staff)), byMonth("date"), byDay("date")],
+        sum: ["amount", "gst"],
       };
     },
   },
@@ -548,12 +591,13 @@ export const REPORTS: ReportDef[] = [
     section: "Team",
     dateUsed: "Each figure by its own date",
     async load(c) {
-      const [{ data: branches }, leads, inv, money, open] = await Promise.all([
+      const [{ data: branches }, leads, inv, money, open, exp] = await Promise.all([
         supabase.from("branches").select("id, name").eq("workspace_id", c.ws).order("name"),
         fetchAll<{ assigned_to: string | null }>((a, b) => supabase.from("leads").select("assigned_to").eq("workspace_id", c.ws).gte("created_at", startTs(c.from)).lte("created_at", endTs(c.to)).range(a, b)),
         invoicesIn({ ...c, branch: "" }, { from: c.from, to: c.to }),
         moneyIn({ ...c, branch: "" }, c.from, c.to),
         invoicesIn({ ...c, branch: "" }, { open: true }),
+        expensesIn({ ...c, branch: "" }, c.from, c.to),
       ]);
       const list = [...(branches ?? []).map((b) => ({ id: b.id as string | null, name: b.name })), { id: null, name: "No branch" }].filter((b) => !c.branch || b.id === c.branch);
       const rows: Row[] = list.map((b) => ({
@@ -562,19 +606,21 @@ export const REPORTS: ReportDef[] = [
         sales: round2(inv.filter((i) => i.status !== "draft" && i.status !== "cancelled" && i.branch_id === b.id).reduce((s, i) => s + sign(i) * Number(i.total), 0)),
         collected: round2(money.filter((m) => m.branch === b.id).reduce((s, m) => s + (m.kind === "refund" ? -1 : 1) * m.amount, 0)),
         outstanding: round2(open.filter((i) => i.branch_id === b.id).reduce((s, i) => s + Number(i.balance_due ?? 0), 0)),
+        expenses: round2(exp.filter((e) => e.branch_id === b.id).reduce((s, e) => s + Number(e.amount), 0)),
       }));
       return {
         tiles: [
           { label: "Branches", value: String((branches ?? []).length) },
           { label: "Sales", value: inr0(rows.reduce((s, r) => s + Number(r.sales), 0)) },
           { label: "Collected", value: inr0(rows.reduce((s, r) => s + Number(r.collected), 0)) },
+          { label: "Expenses", value: inr0(rows.reduce((s, r) => s + Number(r.expenses), 0)) },
           { label: "Outstanding now", value: inr0(rows.reduce((s, r) => s + Number(r.outstanding), 0)) },
         ],
-        cols: [{ key: "branch", label: "Branch" }, { key: "leads", label: "New leads", num: true }, { key: "sales", label: "Sales", money: true }, { key: "collected", label: "Collected", money: true }, { key: "outstanding", label: "Outstanding", money: true }],
-        rows: rows.filter((r) => r.branch !== "No branch" || Number(r.leads) || Number(r.sales) || Number(r.collected) || Number(r.outstanding)),
+        cols: [{ key: "branch", label: "Branch" }, { key: "leads", label: "New leads", num: true }, { key: "sales", label: "Sales", money: true }, { key: "collected", label: "Collected", money: true }, { key: "expenses", label: "Expenses", money: true }, { key: "outstanding", label: "Outstanding", money: true }],
+        rows: rows.filter((r) => r.branch !== "No branch" || Number(r.leads) || Number(r.sales) || Number(r.collected) || Number(r.outstanding) || Number(r.expenses)),
         groups: [],
         sum: [],
-        note: "Leads count under the branch of the person they are assigned to. Expenses join here once that module is added.",
+        note: "Leads count under the branch of the person they are assigned to. Expenses are approved ones by expense date.",
       };
     },
   },

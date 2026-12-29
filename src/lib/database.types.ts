@@ -1864,6 +1864,18 @@ export type Database = {
         }
         Relationships: []
       }
+      expenses: {
+        Row: { id: string; workspace_id: string; branch_id: string | null; expense_date: string; category: string; vendor: string | null; vendor_gstin: string | null; description: string | null; amount: number; tax_amount: number; method: Database["public"]["Enums"]["payment_mode"]; reference_no: string | null; status: string; review_note: string | null; reviewed_by: string | null; reviewed_at: string | null; submitted_by: string | null; recurring_id: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; branch_id?: string | null; expense_date?: string; category: string; vendor?: string | null; vendor_gstin?: string | null; description?: string | null; amount: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; reference_no?: string | null; status?: string; review_note?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; submitted_by?: string | null; recurring_id?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; branch_id?: string | null; expense_date?: string; category?: string; vendor?: string | null; vendor_gstin?: string | null; description?: string | null; amount?: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; reference_no?: string | null; status?: string; review_note?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; submitted_by?: string | null; recurring_id?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      recurring_expenses: {
+        Row: { id: string; workspace_id: string; branch_id: string | null; category: string; vendor: string | null; description: string | null; amount: number; tax_amount: number; method: Database["public"]["Enums"]["payment_mode"]; day_of_month: number; next_date: string; is_active: boolean; created_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; branch_id?: string | null; category: string; vendor?: string | null; description?: string | null; amount: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; day_of_month: number; next_date: string; is_active?: boolean; created_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; branch_id?: string | null; category?: string; vendor?: string | null; description?: string | null; amount?: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; day_of_month?: number; next_date?: string; is_active?: boolean; created_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
       proposal_templates: {
         Row: { id: string; workspace_id: string; name: string; sections: Json; terms: string | null; created_by: string | null; created_at: string; updated_at: string }
         Insert: { id?: string; workspace_id: string; name: string; sections?: Json; terms?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }

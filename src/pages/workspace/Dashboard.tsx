@@ -108,7 +108,7 @@ export default function Dashboard() {
     const rows = <T,>(q: PromiseLike<{ data: T[] | null }>) => Promise.resolve(q).then((r) => r.data ?? []);
     const none = Promise.resolve([] as never[]);
 
-    const [clients, work, leads, leadDates, wonCount, invoices, payments, logs, receipts, issued] = await Promise.all([
+    const [clients, work, leads, leadDates, wonCount, invoices, payments, logs, receipts, issued, spent] = await Promise.all([
       rows(supabase.from("clients").select("status, created_at").eq("workspace_id", ws)),
       hasModule("work")
         ? rows(supabase.from("work_items").select("id, title, status, priority, due_date, created_at, client:clients(company_name)")
@@ -135,6 +135,9 @@ export default function Dashboard() {
       // Invoiced this month and last (credit notes taken off).
       showMoney ? rows(supabase.from("invoices").select("total, issue_date, doc_kind").eq("workspace_id", ws)
           .not("status", "in", "(draft,cancelled)").gte("issue_date", `${lastMonths(2)[0].key}-01`)) : none,
+      // Approved expenses this month and last.
+      showMoney ? rows(supabase.from("expenses").select("amount, expense_date").eq("workspace_id", ws).eq("status", "approved")
+          .gte("expense_date", `${lastMonths(2)[0].key}-01`)) : none,
     ]);
 
     // Revenue per month, last 12.
@@ -217,6 +220,13 @@ export default function Dashboard() {
         label: "Collected", icon: "rupee", chip: "bg-emerald-50 text-emerald-600", value: short(thisM), aside: "this month",
         badge: change === null ? undefined : { text: `${change >= 0 ? "+" : ""}${change}% vs ${lastLabel}`, tone: change >= 0 ? "green" : "red" },
         spark: m.slice(-6).map((x) => x.total), sparkColor: "#10b981", to: "payments",
+      });
+      const spentIn = (key: string) => spent.filter((e) => e.expense_date.startsWith(key)).reduce((t, e) => t + Number(e.amount), 0);
+      const spThis = spentIn(thisMonth);
+      list.push({
+        label: "Expenses", icon: "wallet", chip: "bg-orange-50 text-orange-600", value: short(spThis), aside: "this month",
+        badge: { text: `${short(thisM - spThis)} left after costs`, tone: thisM - spThis >= 0 ? "green" : "red" },
+        sparkColor: "#f97316", to: "expenses",
       });
     }
 

@@ -178,6 +178,7 @@ export default function WorkspaceLayout() {
         ctx.hasModule("invoicing") && { to: "estimates", label: "Estimates", icon: "estimate" },
         ctx.hasModule("invoicing") && admin && { to: "invoices", label: "Invoices", icon: "invoice" },
         ctx.hasModule("invoicing") && admin && { to: "payments", label: "Payments", icon: "rupee" },
+        ctx.hasModule("invoicing") && { to: "expenses", label: "Expenses", icon: "wallet" },
         ctx.hasModule("invoicing") && { to: "products", label: "Products & services", icon: "box" },
         ctx.hasModule("invoicing") && admin && { to: "recurring", label: "Recurring billing", icon: "recurring" },
         ctx.hasModule("invoicing") && admin && { to: "calendar", label: "Billing calendar", icon: "calendar" },
