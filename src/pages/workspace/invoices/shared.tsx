@@ -7,6 +7,10 @@ import { useWorkspace } from "../../../lib/workspace";
 import { date, inr, MODE_LABEL, MODES, type PaymentMode } from "../../../lib/format";
 import { useFileUrl } from "../../../lib/files";
 import { Attachments } from "../../../components/Files";
+import { ProductPicker } from "../../../components/ProductPicker";
+import { UpiQr } from "../../../components/UpiQr";
+import { useBranches } from "../../../lib/branches";
+import { rateBeforeTax, specLines, type CatalogItem } from "../../../lib/catalog";
 import { Alert, Badge, Button, Card, Drawer, Empty, Field, Input, Modal, Select, Spinner, Textarea } from "../../../components/ui";
 
 // ---------------------------------------------------------------------------
@@ -157,7 +161,7 @@ export function InvoicingGate({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------------------
 // Invoice editor (new or existing)
 // ---------------------------------------------------------------------------
-type ItemDraft = { id?: string; description: string; hsn_sac: string; quantity: string; rate: string; tax_rate: string };
+type ItemDraft = { id?: string; description: string; hsn_sac: string; quantity: string; rate: string; tax_rate: string; catalog_item_id?: string | null; unit?: string };
 
 export function InvoiceEditor({
   invoiceId,
@@ -196,6 +200,10 @@ export function InvoiceEditor({
   const [items, setItems] = useState<ItemDraft[]>([blankItem()]);
   // Set once a new invoice is saved, so saving again updates it instead of adding a second one.
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const { branches } = useBranches(workspace.id);
+  const [branchId, setBranchId] = useState<string>("");
+  const [picking, setPicking] = useState(false);
+  const [nextNumber, setNextNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -212,6 +220,7 @@ export function InvoiceEditor({
         return;
       }
       setStatus(inv.status);
+      setBranchId(inv.branch_id ?? "");
       setPaid(Number(inv.amount_paid) || 0);
       setDueTouched(true);
       setForm({
@@ -231,6 +240,8 @@ export function InvoiceEditor({
         quantity: String(i.quantity),
         rate: String(i.rate),
         tax_rate: String(i.tax_rate),
+        catalog_item_id: i.catalog_item_id,
+        unit: i.unit ?? "",
       }));
       setItems(rows.length ? rows : [blankItem()]);
       setLoading(false);
@@ -251,6 +262,35 @@ export function InvoiceEditor({
   function setItem(idx: number, patch: Partial<ItemDraft>) {
     setItems(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   }
+
+  // Lines from the products list; an empty first line is replaced.
+  function addProducts(picked: CatalogItem[]) {
+    const lines = picked.map((p) => ({
+      description: [p.name, ...specLines(p.description)].join(" – ").slice(0, 500),
+      hsn_sac: p.hsn_sac ?? "",
+      quantity: "1",
+      rate: String(rateBeforeTax(p)),
+      tax_rate: String(p.tax_rate),
+      catalog_item_id: p.id,
+      unit: p.unit ?? "",
+    }));
+    const keep = items.filter((i) => i.id || i.description.trim() || i.rate);
+    setItems([...keep, ...lines]);
+    setPicking(false);
+  }
+
+  // The number this invoice will get when sent (for the hint).
+  const openBranches = branches.filter((b) => b.is_active || b.id === branchId);
+  useEffect(() => {
+    if (invoiceId && form.invoice_number) return;
+    let live = true;
+    supabase
+      .rpc("preview_document_number", { p_ws: workspace.id, p_type: "invoice", p_branch: branchId || null, p_date: form.issue_date || null })
+      .then(({ data }) => live && setNextNumber(data ?? ""));
+    return () => {
+      live = false;
+    };
+  }, [workspace.id, branchId, form.issue_date, invoiceId, form.invoice_number]);
 
   async function save(markSent: boolean) {
     setError("");
@@ -275,6 +315,7 @@ export function InvoiceEditor({
         terms: form.terms.trim(),
         discount_amount: discount,
         invoice_number: form.invoice_number.trim(),
+        ...(status === "draft" && openBranches.length ? { branch_id: branchId || null } : {}),
       },
       p_items: filled.map((i) => ({
         id: i.id ?? null,
@@ -283,6 +324,8 @@ export function InvoiceEditor({
         quantity: Number(i.quantity) || 1,
         rate: Number(i.rate) || 0,
         tax_rate: Number(i.tax_rate) || 0,
+        catalog_item_id: i.catalog_item_id ?? null,
+        unit: i.unit?.trim() ?? "",
       })),
       p_mark_sent: markSent,
     });
@@ -322,7 +365,7 @@ export function InvoiceEditor({
               ))}
             </Select>
           </Field>
-          <Field label="Invoice number" hint={invoiceId ? undefined : `Leave empty to use the next number (${settings?.invoice_prefix ?? "INV-"}${String(settings?.next_invoice_number ?? 1).padStart(4, "0")}).`}>
+          <Field label="Invoice number" hint={form.invoice_number || !nextNumber ? undefined : `Leave empty to use the next number (${nextNumber}) when it is sent.`}>
             <Input value={form.invoice_number} onChange={(e) => setForm({ ...form, invoice_number: e.target.value })} placeholder="Automatic" />
           </Field>
           <Field label="Issue date">
@@ -349,6 +392,16 @@ export function InvoiceEditor({
           <Field label="Place of supply" hint="State where the service is supplied, for GST.">
             <Input value={form.place_of_supply} onChange={(e) => setForm({ ...form, place_of_supply: e.target.value })} placeholder="e.g. Maharashtra" />
           </Field>
+          {openBranches.length > 0 && (
+            <Field label="Branch" hint={status === "draft" ? "Sets the address, GSTIN and number series." : "Can't change after the invoice is sent."}>
+              <Select value={branchId} disabled={status !== "draft"} onChange={(e) => setBranchId(e.target.value)}>
+                <option value="">Your branch (automatic)</option>
+                {openBranches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Discount (₹)">
             <Input type="number" min="0" step="0.01" value={form.discount_amount} onChange={(e) => setForm({ ...form, discount_amount: e.target.value })} />
           </Field>
@@ -393,9 +446,15 @@ export function InvoiceEditor({
               </div>
             ))}
           </div>
-          <Button type="button" variant="secondary" className="mt-2" onClick={() => setItems([...items, blankItem()])}>
-            + Add line
-          </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={() => setItems([...items, blankItem()])}>
+              + Add line
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setPicking(true)}>
+              + Add from products
+            </Button>
+          </div>
+          {picking && <ProductPicker onPick={addProducts} onClose={() => setPicking(false)} />}
         </div>
 
         <div className="ml-auto max-w-xs space-y-1 text-sm">
@@ -631,6 +690,15 @@ export function InvoiceDocument({
             <div>
               <div className="text-xs font-semibold uppercase text-slate-500">Bank details</div>
               <div className="whitespace-pre-line">{settings.bank_details}</div>
+            </div>
+          )}
+          {settings?.upi_id && balance > 0 && invoice.status !== "cancelled" && (
+            <div className="flex items-center gap-3">
+              <UpiQr upiId={settings.upi_id} payee={settings.upi_name || settings.legal_name || settings.company_name || ""} amount={balance} note={invNo(invoice)} size={96} />
+              <div className="text-xs text-slate-600">
+                <div className="font-semibold uppercase text-slate-500">Scan to pay {inr(balance)}</div>
+                <div>UPI: {settings.upi_id}</div>
+              </div>
             </div>
           )}
         </div>

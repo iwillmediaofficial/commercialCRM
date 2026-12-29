@@ -34,6 +34,7 @@ const Work = lazy(() => import("./pages/workspace/work/Work"));
 const Timesheets = lazy(() => import("./pages/workspace/time/Timesheets"));
 const Invoices = lazy(() => import("./pages/workspace/invoices/Invoices"));
 const Recurring = lazy(() => import("./pages/workspace/invoices/Recurring"));
+const Products = lazy(() => import("./pages/workspace/products/Products"));
 const BillingCalendar = lazy(() => import("./pages/workspace/invoices/Calendar"));
 const AdFunds = lazy(() => import("./pages/workspace/adfunds/AdFunds"));
 const Assets = lazy(() => import("./pages/workspace/assets/Assets"));
@@ -104,6 +105,7 @@ const router = createBrowserRouter([
           { path: "work", element: <Work /> },
           { path: "time", element: <Timesheets /> },
           { path: "invoices", element: <Invoices /> },
+          { path: "products", element: <Products /> },
           { path: "recurring", element: <Recurring /> },
           { path: "calendar", element: <BillingCalendar /> },
           { path: "ad-funds", element: <AdFunds /> },

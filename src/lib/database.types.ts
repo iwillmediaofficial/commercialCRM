@@ -516,6 +516,120 @@ export type Database = {
           },
         ]
       }
+      branches: {
+        Row: {
+          id: string
+          workspace_id: string
+          name: string
+          code: string
+          address: string | null
+          city: string | null
+          state_code: string | null
+          postal_code: string | null
+          phone: string | null
+          gstin: string | null
+          is_default: boolean
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          name: string
+          code: string
+          address?: string | null
+          city?: string | null
+          state_code?: string | null
+          postal_code?: string | null
+          phone?: string | null
+          gstin?: string | null
+          is_default?: boolean
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          name?: string
+          code?: string
+          address?: string | null
+          city?: string | null
+          state_code?: string | null
+          postal_code?: string | null
+          phone?: string | null
+          gstin?: string | null
+          is_default?: boolean
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      catalog_items: {
+        Row: {
+          id: string
+          workspace_id: string
+          kind: string
+          name: string
+          name_ml: string | null
+          description: string | null
+          image_path: string | null
+          sku: string | null
+          hsn_sac: string | null
+          unit: string | null
+          rate: number
+          tax_rate: number
+          price_includes_tax: boolean
+          category: string | null
+          is_active: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          kind?: string
+          name: string
+          name_ml?: string | null
+          description?: string | null
+          image_path?: string | null
+          sku?: string | null
+          hsn_sac?: string | null
+          unit?: string | null
+          rate?: number
+          tax_rate?: number
+          price_includes_tax?: boolean
+          category?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          kind?: string
+          name?: string
+          name_ml?: string | null
+          description?: string | null
+          image_path?: string | null
+          sku?: string | null
+          hsn_sac?: string | null
+          unit?: string | null
+          rate?: number
+          tax_rate?: number
+          price_includes_tax?: boolean
+          category?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           ad_platforms: string[]
@@ -636,6 +750,8 @@ export type Database = {
       }
       invoice_items: {
         Row: {
+          catalog_item_id: string | null
+          unit: string | null
           amount: number | null
           description: string
           hsn_sac: string | null
@@ -648,6 +764,8 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          catalog_item_id?: string | null
+          unit?: string | null
           amount?: number | null
           description: string
           hsn_sac?: string | null
@@ -660,6 +778,8 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          catalog_item_id?: string | null
+          unit?: string | null
           amount?: number | null
           description?: string
           hsn_sac?: string | null
@@ -758,6 +878,7 @@ export type Database = {
       }
       invoices: {
         Row: {
+          branch_id: string | null
           amount_paid: number
           assigned_to: string | null
           client_id: string
@@ -784,6 +905,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
           client_id: string
@@ -810,6 +932,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
           client_id?: string
@@ -2481,6 +2604,7 @@ export type Database = {
       }
       workspace_members: {
         Row: {
+          branch_id: string | null
           can_add_own_work: boolean
           is_active: boolean
           joined_at: string
@@ -2489,6 +2613,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
           joined_at?: string
@@ -2497,6 +2622,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
           joined_at?: string
@@ -2516,6 +2642,13 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          gst_status: string
+          state_code: string | null
+          upi_id: string | null
+          upi_name: string | null
+          number_by_fy: boolean
+          number_by_branch: boolean
+          doc_prefixes: Json
           lead_questions: Json
           address: string | null
           bank_details: string | null
@@ -2550,6 +2683,13 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          gst_status?: string
+          state_code?: string | null
+          upi_id?: string | null
+          upi_name?: string | null
+          number_by_fy?: boolean
+          number_by_branch?: boolean
+          doc_prefixes?: Json
           lead_questions?: Json
           address?: string | null
           bank_details?: string | null
@@ -2584,6 +2724,13 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          gst_status?: string
+          state_code?: string | null
+          upi_id?: string | null
+          upi_name?: string | null
+          number_by_fy?: boolean
+          number_by_branch?: boolean
+          doc_prefixes?: Json
           lead_questions?: Json
           address?: string | null
           bank_details?: string | null
@@ -2720,6 +2867,7 @@ export type Database = {
     Views: {
       invoices_with_status: {
         Row: {
+          branch_id: string | null
           amount_paid: number | null
           assigned_to: string | null
           balance_due: number | null
@@ -2836,6 +2984,18 @@ export type Database = {
       }
     }
     Functions: {
+      gst_states: {
+        Args: Record<PropertyKey, never>
+        Returns: { code: string; name: string }[]
+      }
+      preview_document_number: {
+        Args: { p_ws: string; p_type: string; p_branch?: string | null; p_date?: string | null }
+        Returns: string
+      }
+      set_next_document_number: {
+        Args: { p_ws: string; p_type: string; p_branch: string | null; p_next: number }
+        Returns: string
+      }
       company_record_file_limits: {
         Args: { p_ws: string }
         Returns: Json
