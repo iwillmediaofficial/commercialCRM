@@ -108,7 +108,7 @@ export default function Dashboard() {
     const rows = <T,>(q: PromiseLike<{ data: T[] | null }>) => Promise.resolve(q).then((r) => r.data ?? []);
     const none = Promise.resolve([] as never[]);
 
-    const [clients, work, leads, leadDates, wonCount, invoices, payments, logs] = await Promise.all([
+    const [clients, work, leads, leadDates, wonCount, invoices, payments, logs, receipts, issued] = await Promise.all([
       rows(supabase.from("clients").select("status, created_at").eq("workspace_id", ws)),
       hasModule("work")
         ? rows(supabase.from("work_items").select("id, title, status, priority, due_date, created_at, client:clients(company_name)")
@@ -128,8 +128,13 @@ export default function Dashboard() {
             .eq("workspace_id", ws).neq("status", "cancelled").neq("doc_kind", "credit_note"))
         : none,
       showMoney ? rows(supabase.from("invoice_payments").select("amount, paid_on, invoices!inner(status)").eq("workspace_id", ws)
-          .neq("invoices.status", "cancelled").gte("paid_on", yearAgo)) : none,
+          .neq("invoices.status", "cancelled").is("receipt_id", null).gte("paid_on", yearAgo)) : none,
       admin ? rows(supabase.from("activity_logs").select("*").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(8)) : none,
+      // Money received (receipts, advances included; refunds taken off).
+      showMoney ? rows(supabase.from("receipts").select("amount, received_on, kind").eq("workspace_id", ws).gte("received_on", yearAgo)) : none,
+      // Invoiced this month and last (credit notes taken off).
+      showMoney ? rows(supabase.from("invoices").select("total, issue_date, doc_kind").eq("workspace_id", ws)
+          .not("status", "in", "(draft,cancelled)").gte("issue_date", `${lastMonths(2)[0].key}-01`)) : none,
     ]);
 
     // Revenue per month, last 12.
@@ -138,6 +143,14 @@ export default function Dashboard() {
       const b = m.find((x) => x.key === p.paid_on.slice(0, 7));
       if (b) b.total += Number(p.amount);
     }
+    for (const r of receipts) {
+      const b = m.find((x) => x.key === r.received_on.slice(0, 7));
+      if (b) b.total += (r.kind === "refund" ? -1 : 1) * Number(r.amount);
+    }
+    const invoicedIn = (key: string) =>
+      issued.filter((i) => i.issue_date.startsWith(key)).reduce((sum, i) => sum + (i.doc_kind === "credit_note" ? -1 : 1) * Number(i.total), 0);
+    const invThis = invoicedIn(thisMonth);
+    const invLast = invoicedIn(lastMonths(2)[0].key);
     const thisM = m[m.length - 1].total;
     const lastM = m[m.length - 2].total;
 
@@ -194,10 +207,16 @@ export default function Dashboard() {
         badge: overdueAmt ? { text: `${short(overdueAmt)} overdue`, tone: "red" } : { text: "Nothing overdue", tone: "green" },
         spark: perMonth(invoices.map((i) => i.issue_date), invoices.map((i) => Number(i.total))), sparkColor: "#f43f5e", to: "invoices",
       });
+      const invChange = invLast > 0 ? Math.round(((invThis - invLast) / invLast) * 100) : null;
+      list.push({
+        label: "Invoiced", icon: "invoice", chip: "bg-indigo-50 text-indigo-600", value: short(invThis), aside: "this month",
+        badge: invChange === null ? undefined : { text: `${invChange >= 0 ? "+" : ""}${invChange}% vs ${lastLabel}`, tone: invChange >= 0 ? "green" : "red" },
+        sparkColor: "#6366f1", to: "reports?r=sales",
+      });
       list.push({
         label: "Collected", icon: "rupee", chip: "bg-emerald-50 text-emerald-600", value: short(thisM), aside: "this month",
         badge: change === null ? undefined : { text: `${change >= 0 ? "+" : ""}${change}% vs ${lastLabel}`, tone: change >= 0 ? "green" : "red" },
-        spark: m.slice(-6).map((x) => x.total), sparkColor: "#10b981", to: "invoices",
+        spark: m.slice(-6).map((x) => x.total), sparkColor: "#10b981", to: "payments",
       });
     }
 

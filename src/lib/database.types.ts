@@ -1416,6 +1416,7 @@ export type Database = {
       }
       leads: {
         Row: {
+          lost_at: string | null
           answers: Json
           assigned_to: string | null
           campaign_details: string | null
@@ -1454,6 +1455,7 @@ export type Database = {
           lead_link_id: string | null
         }
         Insert: {
+          lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
           campaign_details?: string | null
@@ -1492,6 +1494,7 @@ export type Database = {
           lead_link_id?: string | null
         }
         Update: {
+          lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
           campaign_details?: string | null
