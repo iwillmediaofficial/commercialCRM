@@ -121,7 +121,7 @@ export default function Reports() {
   const group = result?.groups.find((x) => x.id === groupId);
   const grouped = result && group ? groupRows(result.rows, group, result.sum) : null;
   const detail = result ? (drill !== null && group ? result.rows.filter((r) => (group.key(r) || "(none)") === drill) : result.rows) : [];
-  const sumCols: Col[] = (result?.sum ?? []).map((k) => result!.cols.find((c) => c.key === k) ?? { key: k, label: k.replace(/_/g, " "), money: !["qty", "won", "lost"].includes(k), num: ["qty", "won", "lost"].includes(k) });
+  const sumCols: Col[] = (result?.sum ?? []).map((k) => result!.cols.find((c) => c.key === k) ?? { key: k, label: ({ won: "Won", lost: "Lost", qty: "Qty", net: "Net", value: "Value", total: "Total" } as Record<string, string>)[k] ?? k.replace(/_/g, " "), money: !["qty", "won", "lost"].includes(k), num: ["qty", "won", "lost"].includes(k) });
 
   const exportCsv = () => {
     if (!result) return;
