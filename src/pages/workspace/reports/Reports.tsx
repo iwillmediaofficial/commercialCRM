@@ -9,6 +9,7 @@ import { date, inr } from "../../../lib/format";
 import { Alert, Button, Card, Empty, Input, Select, Spinner } from "../../../components/ui";
 import { downloadCsv, groupRows, todayIst, type Col, type Ctx, type Result, type Row } from "./engine";
 import { REPORTS } from "./reports";
+import AccountantExports from "./AccountantExports";
 
 function fyStart(iso: string) {
   const [y, m] = iso.split("-").map(Number);
@@ -46,6 +47,7 @@ export default function Reports() {
   const [memberBranch, setMemberBranch] = useState<Map<string, string | null> | null>(null);
   const [clients, setClients] = useState<Map<string, string>>(new Map());
   const reportId = params.get("r") || "sales";
+  const accountant = reportId === "accountant";
   const report = REPORTS.find((r) => r.id === reportId) ?? REPORTS[0];
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState<{ from: string; to: string }>(() => {
@@ -88,7 +90,7 @@ export default function Reports() {
   }, [workspace.id, range, branch, staff, memberBranch, people, clients, branches]);
 
   useEffect(() => {
-    if (!ctx) return;
+    if (!ctx || accountant) return;
     let off = false;
     setLoading(true);
     setError("");
@@ -105,7 +107,7 @@ export default function Reports() {
     return () => {
       off = true;
     };
-  }, [ctx, report]);
+  }, [ctx, report, accountant]);
 
   if (!isAdmin && role !== null)
     return (
@@ -228,7 +230,7 @@ export default function Reports() {
   return (
     <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
       <nav className="space-y-3 print:hidden">
-        <Select className="lg:hidden" value={report.id} onChange={(e) => setParams({ r: e.target.value })} aria-label="Report">
+        <Select className="lg:hidden" value={accountant ? "accountant" : report.id} onChange={(e) => setParams({ r: e.target.value })} aria-label="Report">
           {sections.map(({ s, list }) =>
             list.length ? (
               <optgroup key={s} label={s}>
@@ -237,6 +239,11 @@ export default function Reports() {
                 ))}
               </optgroup>
             ) : null,
+          )}
+          {hasModule("invoicing") && (
+            <optgroup label="Accountant">
+              <option value="accountant">GSTR-1, registers & Tally</option>
+            </optgroup>
           )}
         </Select>
         {sections.map(({ s, list }) =>
@@ -255,8 +262,22 @@ export default function Reports() {
             </div>
           ) : null,
         )}
+        {hasModule("invoicing") && (
+          <div className="hidden lg:block">
+            <div className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Accountant</div>
+            <button
+              onClick={() => setParams({ r: "accountant" })}
+              className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${accountant ? "bg-brand-700 text-white" : "text-slate-700 hover:bg-slate-100"}`}
+            >
+              GSTR-1, registers & Tally
+            </button>
+          </div>
+        )}
         <p className="hidden px-2 text-xs text-slate-500 lg:block">Customer ledgers are on Payments › Customer balances.</p>
       </nav>
+      {accountant ? (
+        <AccountantExports />
+      ) : (
       <Card
         title={report.title}
         actions={
@@ -321,7 +342,8 @@ export default function Reports() {
         {error && <Alert>{error}</Alert>}
         {loading || !result ? <Spinner /> : body}
       </Card>
-      {result &&
+      )}
+      {result && !accountant &&
         createPortal(
           <div id="quote-print-root">
             <div className="quote-doc space-y-2 text-slate-800">

@@ -3026,6 +3026,7 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          tally_ledgers: Json
           stage_labels: Json
           reminder_before_days: number | null
           reminder_on_due: boolean
@@ -3075,6 +3076,7 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          tally_ledgers?: Json
           stage_labels?: Json
           reminder_before_days?: number | null
           reminder_on_due?: boolean
@@ -3124,6 +3126,7 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          tally_ledgers?: Json
           stage_labels?: Json
           reminder_before_days?: number | null
           reminder_on_due?: boolean
