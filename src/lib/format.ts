@@ -30,7 +30,9 @@ export const MODULES: ["leads" | "work" | "invoicing" | "ad_funds", string][] = 
 
 export function inr(n: number | string | null | undefined) {
   const v = Number(n ?? 0);
-  const text = `₹${Math.abs(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  // Whole rupees stay short (₹37,410); paise always show two digits (₹2,853.30).
+  const whole = Math.abs(Math.round(v * 100)) % 100 === 0;
+  const text = `₹${Math.abs(v).toLocaleString("en-IN", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
   return v < 0 ? `-${text}` : text;
 }
 

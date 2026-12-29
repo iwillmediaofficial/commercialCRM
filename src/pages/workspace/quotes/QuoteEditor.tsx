@@ -425,7 +425,8 @@ export function QuoteEditor({
                       )}
                     </div>
                   )}
-                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-6">
+                  <div className="min-w-0 flex-1">
+                    <div className="grid gap-2 sm:grid-cols-6">
                     <div className="sm:col-span-4">
                       <Input placeholder="Item name" value={l.name} onChange={(e) => setLine(idx, { name: e.target.value })} />
                     </div>
@@ -435,6 +436,10 @@ export function QuoteEditor({
                     <div className="sm:col-span-6">
                       <Textarea rows={2} placeholder="Details (size, colour, material…), one per line" value={l.details} onChange={(e) => setLine(idx, { details: e.target.value })} />
                     </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-[4.5rem_4.5rem_minmax(7rem,1fr)_4.5rem_4.5rem_minmax(6rem,auto)]">
                     <label className="text-xs text-slate-500">
                       Qty
                       <Input type="number" min="0.001" step="any" value={l.quantity} onChange={(e) => setLine(idx, { quantity: e.target.value })} />
@@ -444,7 +449,7 @@ export function QuoteEditor({
                       <Input value={l.unit} maxLength={20} placeholder="Nos" onChange={(e) => setLine(idx, { unit: e.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">
-                      Rate (₹, before GST)
+                      Rate ₹ (before GST)
                       <Input type="number" min="0" step="0.01" value={l.rate} onChange={(e) => setLine(idx, { rate: e.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">
@@ -459,7 +464,6 @@ export function QuoteEditor({
                       <span className="text-xs text-slate-500">Amount</span>
                       <span className="font-medium tabular-nums">{inr(totals.amounts[idx])}</span>
                     </div>
-                  </div>
                 </div>
                 <div className="mt-2 flex justify-end gap-3 text-xs">
                   {idx > 0 && <button type="button" className="text-slate-500 hover:underline" onClick={() => move(idx, -1)}>Move up</button>}
@@ -480,10 +484,10 @@ export function QuoteEditor({
           {picking && <ProductPicker onPick={addProducts} onClose={() => setPicking(false)} />}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <div className="space-y-3">
-            <Field label="Overall discount">
-              <div className="flex gap-2">
+            <Field label="Overall discount (before GST)">
+              <div className="flex max-w-xs gap-2">
                 <Select className="w-24" value={form.discount_type} onChange={(e) => set({ discount_type: e.target.value })} aria-label="Discount type">
                   <option value="amount">₹</option>
                   <option value="percent">%</option>
@@ -494,7 +498,7 @@ export function QuoteEditor({
             <div>
               <div className="mb-1 text-sm font-medium text-slate-700">Other charges</div>
               {extra.map((c, i) => (
-                <div key={i} className="mb-2 grid grid-cols-[1fr_6rem_4.5rem_auto] items-center gap-2">
+                <div key={i} className="mb-2 grid grid-cols-[minmax(0,1fr)_6.5rem_5rem_auto] items-center gap-2">
                   <Input placeholder="e.g. Transport" value={c.label} onChange={(e) => setExtra(extra.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
                   <Input type="number" min="0" step="0.01" placeholder="₹" value={c.amount} onChange={(e) => setExtra(extra.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
                   <Input type="number" min="0" max="100" step="0.01" placeholder="GST %" value={c.tax_rate} onChange={(e) => setExtra(extra.map((x, j) => (j === i ? { ...x, tax_rate: e.target.value } : x)))} />
@@ -509,7 +513,7 @@ export function QuoteEditor({
               <input type="checkbox" checked={form.round_off} onChange={(e) => set({ round_off: e.target.checked })} /> Round off the total to the nearest rupee
             </label>
           </div>
-          <div className="space-y-1 self-end text-sm">
+          <div className="ml-auto max-w-xs space-y-1 text-sm">
             <Row label="Subtotal" value={inr(totals.subtotal)} />
             {totals.discount > 0 && <Row label="Discount" value={`− ${inr(totals.discount)}`} />}
             {totals.chargesTotal > 0 && <Row label="Charges" value={inr(totals.chargesTotal)} />}
