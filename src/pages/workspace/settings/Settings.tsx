@@ -16,10 +16,11 @@ type Settings = Tables<"workspace_settings">;
 const TEXT_FIELDS = [
   "company_name", "legal_name", "address", "city", "state", "postal_code", "country", "phone", "email", "website",
   "gstin", "pan", "invoice_prefix", "invoice_footer", "bank_details", "gst_status", "state_code", "upi_id", "upi_name",
+  "quote_terms", "quote_template",
 ] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 
-const NUMBER_FIELDS = ["default_tax_rate", "default_payment_terms_days", "recurring_lead_days"] as const;
+const NUMBER_FIELDS = ["default_tax_rate", "default_payment_terms_days", "recurring_lead_days", "quote_valid_days"] as const;
 type NumberField = (typeof NUMBER_FIELDS)[number];
 
 const RULES: [string, string, string][] = [
@@ -165,6 +166,9 @@ export default function WorkspaceSettings() {
         invoice_footer: blank(form.invoice_footer),
         bank_details: blank(form.bank_details),
         recurring_lead_days: Number(form.recurring_lead_days),
+        quote_valid_days: Number(form.quote_valid_days) || 0,
+        quote_terms: blank(form.quote_terms),
+        quote_template: form.quote_template || "standard",
         notification_rules: { ...existing, ...form.rules } as Json,
         staff_manual_time: form.staff_manual_time,
       })
@@ -287,6 +291,21 @@ export default function WorkspaceSettings() {
         <div className="sm:col-span-2">
           <Field label="Invoice footer" hint="For example: thank-you note or terms.">
             <Textarea rows={2} disabled={readOnly} value={form.invoice_footer} onChange={(e) => set("invoice_footer", e.target.value)} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Estimates & pro forma">
+        {num("quote_valid_days", "Valid for (days)", { min: 0, max: 365, hint: "Sets the Valid until date on new estimates. 0 = no end date." })}
+        <Field label="Default layout" hint="Can be changed on each estimate.">
+          <Select disabled={readOnly} value={form.quote_template} onChange={(e) => set("quote_template", e.target.value)}>
+            <option value="standard">Standard</option>
+            <option value="pictures">With pictures (from products)</option>
+          </Select>
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Default terms" hint="Filled in on new estimates. For example delivery time, advance and warranty.">
+            <Textarea rows={3} disabled={readOnly} value={form.quote_terms} onChange={(e) => set("quote_terms", e.target.value)} />
           </Field>
         </div>
       </Section>

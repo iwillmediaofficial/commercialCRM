@@ -1762,6 +1762,186 @@ export type Database = {
         }
         Relationships: []
       }
+      quote_items: {
+        Row: {
+          id: string
+          quote_id: string
+          workspace_id: string
+          catalog_item_id: string | null
+          name: string
+          details: string | null
+          image_path: string | null
+          show_image: boolean
+          hsn_sac: string | null
+          unit: string | null
+          quantity: number
+          rate: number
+          discount_percent: number
+          tax_rate: number
+          amount: number
+          position: number
+        }
+        Insert: {
+          id?: string
+          quote_id: string
+          workspace_id: string
+          catalog_item_id?: string | null
+          name: string
+          details?: string | null
+          image_path?: string | null
+          show_image?: boolean
+          hsn_sac?: string | null
+          unit?: string | null
+          quantity?: number
+          rate?: number
+          discount_percent?: number
+          tax_rate?: number
+          amount?: number
+          position?: number
+        }
+        Update: {
+          id?: string
+          quote_id?: string
+          workspace_id?: string
+          catalog_item_id?: string | null
+          name?: string
+          details?: string | null
+          image_path?: string | null
+          show_image?: boolean
+          hsn_sac?: string | null
+          unit?: string | null
+          quantity?: number
+          rate?: number
+          discount_percent?: number
+          tax_rate?: number
+          amount?: number
+          position?: number
+        }
+        Relationships: []
+      }
+      quotes: {
+        Row: {
+          id: string
+          workspace_id: string
+          doc_type: string
+          number: string | null
+          status: string
+          client_id: string | null
+          lead_id: string | null
+          branch_id: string | null
+          title: string | null
+          reference: string | null
+          issue_date: string
+          valid_until: string | null
+          assigned_to: string | null
+          place_of_supply: string | null
+          template: string
+          discount_type: string
+          discount_value: number
+          charges: Json
+          round_off: boolean
+          subtotal: number
+          discount_amount: number
+          charges_total: number
+          taxable_total: number
+          tax_total: number
+          round_off_amount: number
+          total: number
+          notes: string | null
+          terms: string | null
+          internal_note: string | null
+          decline_reason: string | null
+          copied_from: string | null
+          converted_invoice_id: string | null
+          proforma_id: string | null
+          sent_at: string | null
+          decided_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          doc_type?: string
+          number?: string | null
+          status?: string
+          client_id?: string | null
+          lead_id?: string | null
+          branch_id?: string | null
+          title?: string | null
+          reference?: string | null
+          issue_date?: string
+          valid_until?: string | null
+          assigned_to?: string | null
+          place_of_supply?: string | null
+          template?: string
+          discount_type?: string
+          discount_value?: number
+          charges?: Json
+          round_off?: boolean
+          subtotal?: number
+          discount_amount?: number
+          charges_total?: number
+          taxable_total?: number
+          tax_total?: number
+          round_off_amount?: number
+          total?: number
+          notes?: string | null
+          terms?: string | null
+          internal_note?: string | null
+          decline_reason?: string | null
+          copied_from?: string | null
+          converted_invoice_id?: string | null
+          proforma_id?: string | null
+          sent_at?: string | null
+          decided_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          doc_type?: string
+          number?: string | null
+          status?: string
+          client_id?: string | null
+          lead_id?: string | null
+          branch_id?: string | null
+          title?: string | null
+          reference?: string | null
+          issue_date?: string
+          valid_until?: string | null
+          assigned_to?: string | null
+          place_of_supply?: string | null
+          template?: string
+          discount_type?: string
+          discount_value?: number
+          charges?: Json
+          round_off?: boolean
+          subtotal?: number
+          discount_amount?: number
+          charges_total?: number
+          taxable_total?: number
+          tax_total?: number
+          round_off_amount?: number
+          total?: number
+          notes?: string | null
+          terms?: string | null
+          internal_note?: string | null
+          decline_reason?: string | null
+          copied_from?: string | null
+          converted_invoice_id?: string | null
+          proforma_id?: string | null
+          sent_at?: string | null
+          decided_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       recurring_bills: {
         Row: {
           amount: number
@@ -2642,6 +2822,9 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          quote_valid_days: number
+          quote_terms: string | null
+          quote_template: string
           gst_status: string
           state_code: string | null
           upi_id: string | null
@@ -2683,6 +2866,9 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          quote_valid_days?: number
+          quote_terms?: string | null
+          quote_template?: string
           gst_status?: string
           state_code?: string | null
           upi_id?: string | null
@@ -2724,6 +2910,9 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          quote_valid_days?: number
+          quote_terms?: string | null
+          quote_template?: string
           gst_status?: string
           state_code?: string | null
           upi_id?: string | null
@@ -2984,6 +3173,22 @@ export type Database = {
       }
     }
     Functions: {
+      save_quote: {
+        Args: { p_workspace_id: string; p_quote_id: string | null; p_header: Json; p_items: Json; p_mark_sent?: boolean }
+        Returns: string
+      }
+      set_quote_status: {
+        Args: { p_quote: string; p_status: string; p_reason?: string | null }
+        Returns: undefined
+      }
+      convert_quote_to_invoice: {
+        Args: { p_quote: string }
+        Returns: string
+      }
+      copy_quote: {
+        Args: { p_quote: string; p_doc_type?: string | null }
+        Returns: string
+      }
       gst_states: {
         Args: Record<PropertyKey, never>
         Returns: { code: string; name: string }[]
