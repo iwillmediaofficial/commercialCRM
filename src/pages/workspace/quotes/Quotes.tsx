@@ -8,7 +8,7 @@ import { useMembers, nameOf } from "../../../lib/members";
 import { useBranches } from "../../../lib/branches";
 import { useGstStates } from "../../../lib/gst";
 import { useFileUrl } from "../../../lib/files";
-import { date, downloadCsv, inr } from "../../../lib/format";
+import { copyText, date, downloadCsv, inr } from "../../../lib/format";
 import { Alert, Button, Card, Empty, Input, Modal, Select, Spinner, Textarea } from "../../../components/ui";
 import { monthStart, Stat, todayIso, useBillingBasics } from "../invoices/shared";
 import { waLink } from "../leads/followUp";
@@ -544,6 +544,7 @@ function CustomerLinkBox({ quote, link }: { quote: Quote; link: string }) {
   const { workspace, canWrite } = useWorkspace();
   const people = useMembers(workspace.id);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [comments, setComments] = useState<{ id: string; author_kind: string; author_name: string | null; user_id: string | null; body: string; created_at: string }[]>([]);
   const [reply, setReply] = useState("");
   const [err, setErr] = useState("");
@@ -573,16 +574,20 @@ function CustomerLinkBox({ quote, link }: { quote: Quote; link: string }) {
         <span className="text-slate-500">
           {quote.first_viewed_at
             ? `Opened ${quote.view_count} time${quote.view_count === 1 ? "" : "s"}, first on ${new Date(quote.first_viewed_at).toLocaleString("en-IN")}`
-            : "Not opened yet"}
+            : quote.decided_by_customer
+              ? "Answered online"
+              : "Not opened yet"}
         </span>
         <span className="ml-auto flex gap-2">
           <Button
             variant="secondary"
-            onClick={() => {
-              navigator.clipboard?.writeText(link).then(() => {
+            onClick={async () => {
+              const ok = await copyText(link);
+              setCopyFailed(!ok);
+              if (ok) {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
-              });
+              }
             }}
           >
             {copied ? "Copied" : "Copy link"}
@@ -592,6 +597,18 @@ function CustomerLinkBox({ quote, link }: { quote: Quote; link: string }) {
           </a>
         </span>
       </div>
+      {copyFailed && (
+        <input
+          readOnly
+          autoFocus
+          value={link}
+          onFocus={(e) => e.currentTarget.select()}
+          className="w-full rounded-md border border-amber-300 bg-white px-2 py-1.5 font-mono text-xs"
+          aria-label="Customer link"
+          title="Copying is blocked here. Press Ctrl+C to copy the selected link."
+        />
+      )}
+      {copyFailed && <p className="text-xs text-amber-700">Copying is blocked in this browser. The link is selected above: press Ctrl+C (or long-press on a phone) to copy it.</p>}
       <p className="text-xs text-slate-500">The customer can view it, accept with their name (and signature), decline with a reason, or ask a question. Opening it yourself while signed in doesn't count as a view.</p>
       {comments.length > 0 && (
         <ul className="space-y-1">

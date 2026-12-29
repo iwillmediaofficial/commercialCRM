@@ -135,3 +135,28 @@ export function rupeesInWords(amount: number) {
   const r = `Rupees ${rupees ? indianWords(rupees) : "Zero"}`;
   return paise ? `${r} and ${twoDigits(paise)} Paise Only` : `${r} Only`;
 }
+
+// Copies text; falls back to the old copy command where the clipboard API is
+// blocked (some in-app browsers and non-secure pages).
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    box.remove();
+    return ok;
+  }
+}
