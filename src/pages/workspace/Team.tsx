@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase, type MemberRole, type Tables } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useWorkspace } from "../../lib/workspace";
+import { useBranches } from "../../lib/branches";
 import { ImagePicker, StoredImage } from "../../components/Files";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PinBox, Select } from "../../components/ui";
 
@@ -35,6 +36,8 @@ export default function Team() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [editingSelf, setEditingSelf] = useState(false);
+  const { branches } = useBranches(workspace.id);
+  const openBranches = branches.filter((b) => b.is_active);
   const showStats = (isAdmin || myRole === null) && hasModule("work"); // null role = Super Admin support view
 
   const loadStats = useCallback(async () => {
@@ -112,7 +115,7 @@ export default function Team() {
     load();
   }
 
-  async function updateMember(m: Member, change: { is_active?: boolean; role?: MemberRole; can_add_own_work?: boolean }) {
+  async function updateMember(m: Member, change: { is_active?: boolean; role?: MemberRole; can_add_own_work?: boolean; branch_id?: string | null }) {
     setError("");
     const { error } = await supabase
       .from("workspace_members")
@@ -185,6 +188,9 @@ export default function Team() {
                       {m.role === "staff" && m.can_add_own_work && !manageable && (
                         <Badge tone="bg-brand-50 text-brand-700">Adds own work</Badge>
                       )}
+                      {m.branch_id && !(isAdmin && canWrite) && (
+                        <Badge tone="bg-slate-100 text-slate-600">{branches.find((b) => b.id === m.branch_id)?.name ?? "Branch"}</Badge>
+                      )}
                       {m.is_active ? (
                         <Badge tone="bg-green-100 text-green-700">Active</Badge>
                       ) : (
@@ -214,6 +220,20 @@ export default function Team() {
                     )}
                   </div>
                 </div>
+                {isAdmin && canWrite && (openBranches.length > 0 || m.branch_id) && (
+                  <Select
+                    className="w-auto"
+                    aria-label="Branch"
+                    title="Branch"
+                    value={m.branch_id ?? ""}
+                    onChange={(e) => updateMember(m, { branch_id: e.target.value || null })}
+                  >
+                    <option value="">No branch (main)</option>
+                    {branches.filter((b) => b.is_active || b.id === m.branch_id).map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </Select>
+                )}
                 {manageable && (
                   <div className="flex flex-wrap gap-2">
                     {myRole === "owner" && (

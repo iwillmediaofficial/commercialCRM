@@ -516,8 +516,133 @@ export type Database = {
           },
         ]
       }
+      branches: {
+        Row: {
+          id: string
+          workspace_id: string
+          name: string
+          code: string
+          address: string | null
+          city: string | null
+          state_code: string | null
+          postal_code: string | null
+          phone: string | null
+          gstin: string | null
+          is_default: boolean
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          name: string
+          code: string
+          address?: string | null
+          city?: string | null
+          state_code?: string | null
+          postal_code?: string | null
+          phone?: string | null
+          gstin?: string | null
+          is_default?: boolean
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          name?: string
+          code?: string
+          address?: string | null
+          city?: string | null
+          state_code?: string | null
+          postal_code?: string | null
+          phone?: string | null
+          gstin?: string | null
+          is_default?: boolean
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      catalog_items: {
+        Row: {
+          id: string
+          workspace_id: string
+          kind: string
+          name: string
+          name_ml: string | null
+          description: string | null
+          image_path: string | null
+          sku: string | null
+          hsn_sac: string | null
+          unit: string | null
+          rate: number
+          tax_rate: number
+          price_includes_tax: boolean
+          category: string | null
+          is_active: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          kind?: string
+          name: string
+          name_ml?: string | null
+          description?: string | null
+          image_path?: string | null
+          sku?: string | null
+          hsn_sac?: string | null
+          unit?: string | null
+          rate?: number
+          tax_rate?: number
+          price_includes_tax?: boolean
+          category?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          kind?: string
+          name?: string
+          name_ml?: string | null
+          description?: string | null
+          image_path?: string | null
+          sku?: string | null
+          hsn_sac?: string | null
+          unit?: string | null
+          rate?: number
+          tax_rate?: number
+          price_includes_tax?: boolean
+          category?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
+          whatsapp: string | null
+          district: string | null
+          locality: string | null
+          pincode: string | null
+          industry: string | null
+          name_ml: string | null
+          assigned_to: string | null
+          opening_balance: number
+          opening_balance_date: string | null
+          credit_limit: number | null
+          credit_days: number | null
           ad_platforms: string[]
           address: string | null
           company_name: string
@@ -538,6 +663,17 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          assigned_to?: string | null
+          opening_balance?: number
+          opening_balance_date?: string | null
+          credit_limit?: number | null
+          credit_days?: number | null
           ad_platforms?: string[]
           address?: string | null
           company_name: string
@@ -558,6 +694,17 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          assigned_to?: string | null
+          opening_balance?: number
+          opening_balance_date?: string | null
+          credit_limit?: number | null
+          credit_days?: number | null
           ad_platforms?: string[]
           address?: string | null
           company_name?: string
@@ -636,6 +783,9 @@ export type Database = {
       }
       invoice_items: {
         Row: {
+          discount_percent: number
+          catalog_item_id: string | null
+          unit: string | null
           amount: number | null
           description: string
           hsn_sac: string | null
@@ -648,6 +798,9 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          discount_percent?: number
+          catalog_item_id?: string | null
+          unit?: string | null
           amount?: number | null
           description: string
           hsn_sac?: string | null
@@ -660,6 +813,9 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          discount_percent?: number
+          catalog_item_id?: string | null
+          unit?: string | null
           amount?: number | null
           description?: string
           hsn_sac?: string | null
@@ -697,6 +853,7 @@ export type Database = {
       }
       invoice_payments: {
         Row: {
+          receipt_id: string | null
           amount: number
           created_at: string
           id: string
@@ -709,6 +866,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          receipt_id?: string | null
           amount: number
           created_at?: string
           id?: string
@@ -721,6 +879,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          receipt_id?: string | null
           amount?: number
           created_at?: string
           id?: string
@@ -758,6 +917,21 @@ export type Database = {
       }
       invoices: {
         Row: {
+          last_reminded_at: string | null
+          reminder_count: number
+          doc_kind: string
+          supply_state: string | null
+          original_invoice_id: string | null
+          note_reason: string | null
+          round_off: boolean
+          round_off_amount: number
+          taxable_total: number
+          cgst_total: number
+          sgst_total: number
+          igst_total: number
+          amount_credited: number
+          reverse_charge: boolean
+          branch_id: string | null
           amount_paid: number
           assigned_to: string | null
           client_id: string
@@ -784,6 +958,21 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          last_reminded_at?: string | null
+          reminder_count?: number
+          doc_kind?: string
+          supply_state?: string | null
+          original_invoice_id?: string | null
+          note_reason?: string | null
+          round_off?: boolean
+          round_off_amount?: number
+          taxable_total?: number
+          cgst_total?: number
+          sgst_total?: number
+          igst_total?: number
+          amount_credited?: number
+          reverse_charge?: boolean
+          branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
           client_id: string
@@ -810,6 +999,21 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          last_reminded_at?: string | null
+          reminder_count?: number
+          doc_kind?: string
+          supply_state?: string | null
+          original_invoice_id?: string | null
+          note_reason?: string | null
+          round_off?: boolean
+          round_off_amount?: number
+          taxable_total?: number
+          cgst_total?: number
+          sgst_total?: number
+          igst_total?: number
+          amount_credited?: number
+          reverse_charge?: boolean
+          branch_id?: string | null
           amount_paid?: number
           assigned_to?: string | null
           client_id?: string
@@ -1233,6 +1437,13 @@ export type Database = {
       }
       leads: {
         Row: {
+          whatsapp: string | null
+          district: string | null
+          locality: string | null
+          pincode: string | null
+          industry: string | null
+          name_ml: string | null
+          lost_at: string | null
           answers: Json
           assigned_to: string | null
           campaign_details: string | null
@@ -1271,6 +1482,13 @@ export type Database = {
           lead_link_id: string | null
         }
         Insert: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
           campaign_details?: string | null
@@ -1309,6 +1527,13 @@ export type Database = {
           lead_link_id?: string | null
         }
         Update: {
+          whatsapp?: string | null
+          district?: string | null
+          locality?: string | null
+          pincode?: string | null
+          industry?: string | null
+          name_ml?: string | null
+          lost_at?: string | null
           answers?: Json
           assigned_to?: string | null
           campaign_details?: string | null
@@ -1636,6 +1861,288 @@ export type Database = {
           id?: string
           phone?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: { id: string; workspace_id: string; branch_id: string | null; expense_date: string; category: string; vendor: string | null; vendor_gstin: string | null; description: string | null; amount: number; tax_amount: number; method: Database["public"]["Enums"]["payment_mode"]; reference_no: string | null; status: string; review_note: string | null; reviewed_by: string | null; reviewed_at: string | null; submitted_by: string | null; recurring_id: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; branch_id?: string | null; expense_date?: string; category: string; vendor?: string | null; vendor_gstin?: string | null; description?: string | null; amount: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; reference_no?: string | null; status?: string; review_note?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; submitted_by?: string | null; recurring_id?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; branch_id?: string | null; expense_date?: string; category?: string; vendor?: string | null; vendor_gstin?: string | null; description?: string | null; amount?: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; reference_no?: string | null; status?: string; review_note?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; submitted_by?: string | null; recurring_id?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      recurring_expenses: {
+        Row: { id: string; workspace_id: string; branch_id: string | null; category: string; vendor: string | null; description: string | null; amount: number; tax_amount: number; method: Database["public"]["Enums"]["payment_mode"]; day_of_month: number; next_date: string; is_active: boolean; created_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; branch_id?: string | null; category: string; vendor?: string | null; description?: string | null; amount: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; day_of_month: number; next_date: string; is_active?: boolean; created_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; branch_id?: string | null; category?: string; vendor?: string | null; description?: string | null; amount?: number; tax_amount?: number; method?: Database["public"]["Enums"]["payment_mode"]; day_of_month?: number; next_date?: string; is_active?: boolean; created_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      proposal_templates: {
+        Row: { id: string; workspace_id: string; name: string; sections: Json; terms: string | null; created_by: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; workspace_id: string; name: string; sections?: Json; terms?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; workspace_id?: string; name?: string; sections?: Json; terms?: string | null; created_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      quote_comments: {
+        Row: { id: string; workspace_id: string; quote_id: string; author_kind: string; author_name: string | null; user_id: string | null; body: string; created_at: string }
+        Insert: { id?: string; workspace_id: string; quote_id: string; author_kind: string; author_name?: string | null; user_id?: string | null; body: string; created_at?: string }
+        Update: { id?: string; workspace_id?: string; quote_id?: string; author_kind?: string; author_name?: string | null; user_id?: string | null; body?: string; created_at?: string }
+        Relationships: []
+      }
+      quote_items: {
+        Row: {
+          id: string
+          quote_id: string
+          workspace_id: string
+          catalog_item_id: string | null
+          name: string
+          details: string | null
+          image_path: string | null
+          show_image: boolean
+          hsn_sac: string | null
+          unit: string | null
+          quantity: number
+          rate: number
+          discount_percent: number
+          tax_rate: number
+          amount: number
+          position: number
+        }
+        Insert: {
+          id?: string
+          quote_id: string
+          workspace_id: string
+          catalog_item_id?: string | null
+          name: string
+          details?: string | null
+          image_path?: string | null
+          show_image?: boolean
+          hsn_sac?: string | null
+          unit?: string | null
+          quantity?: number
+          rate?: number
+          discount_percent?: number
+          tax_rate?: number
+          amount?: number
+          position?: number
+        }
+        Update: {
+          id?: string
+          quote_id?: string
+          workspace_id?: string
+          catalog_item_id?: string | null
+          name?: string
+          details?: string | null
+          image_path?: string | null
+          show_image?: boolean
+          hsn_sac?: string | null
+          unit?: string | null
+          quantity?: number
+          rate?: number
+          discount_percent?: number
+          tax_rate?: number
+          amount?: number
+          position?: number
+        }
+        Relationships: []
+      }
+      quotes: {
+        Row: {
+          id: string
+          workspace_id: string
+          doc_type: string
+          number: string | null
+          status: string
+          client_id: string | null
+          lead_id: string | null
+          branch_id: string | null
+          title: string | null
+          reference: string | null
+          issue_date: string
+          valid_until: string | null
+          assigned_to: string | null
+          place_of_supply: string | null
+          template: string
+          discount_type: string
+          discount_value: number
+          charges: Json
+          round_off: boolean
+          subtotal: number
+          discount_amount: number
+          charges_total: number
+          taxable_total: number
+          tax_total: number
+          round_off_amount: number
+          total: number
+          notes: string | null
+          terms: string | null
+          internal_note: string | null
+          decline_reason: string | null
+          copied_from: string | null
+          converted_invoice_id: string | null
+          sections: Json
+          share_token: string | null
+          first_viewed_at: string | null
+          last_viewed_at: string | null
+          view_count: number
+          accepted_name: string | null
+          accepted_signature: string | null
+          decided_by_customer: boolean
+          reminded_expiry_at: string | null
+          reminded_unopened_at: string | null
+          proforma_id: string | null
+          sent_at: string | null
+          decided_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          doc_type?: string
+          number?: string | null
+          status?: string
+          client_id?: string | null
+          lead_id?: string | null
+          branch_id?: string | null
+          title?: string | null
+          reference?: string | null
+          issue_date?: string
+          valid_until?: string | null
+          assigned_to?: string | null
+          place_of_supply?: string | null
+          template?: string
+          discount_type?: string
+          discount_value?: number
+          charges?: Json
+          round_off?: boolean
+          subtotal?: number
+          discount_amount?: number
+          charges_total?: number
+          taxable_total?: number
+          tax_total?: number
+          round_off_amount?: number
+          total?: number
+          notes?: string | null
+          terms?: string | null
+          internal_note?: string | null
+          decline_reason?: string | null
+          copied_from?: string | null
+          converted_invoice_id?: string | null
+          sections?: Json
+          share_token?: string | null
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          view_count?: number
+          accepted_name?: string | null
+          accepted_signature?: string | null
+          decided_by_customer?: boolean
+          reminded_expiry_at?: string | null
+          reminded_unopened_at?: string | null
+          proforma_id?: string | null
+          sent_at?: string | null
+          decided_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          doc_type?: string
+          number?: string | null
+          status?: string
+          client_id?: string | null
+          lead_id?: string | null
+          branch_id?: string | null
+          title?: string | null
+          reference?: string | null
+          issue_date?: string
+          valid_until?: string | null
+          assigned_to?: string | null
+          place_of_supply?: string | null
+          template?: string
+          discount_type?: string
+          discount_value?: number
+          charges?: Json
+          round_off?: boolean
+          subtotal?: number
+          discount_amount?: number
+          charges_total?: number
+          taxable_total?: number
+          tax_total?: number
+          round_off_amount?: number
+          total?: number
+          notes?: string | null
+          terms?: string | null
+          internal_note?: string | null
+          decline_reason?: string | null
+          copied_from?: string | null
+          converted_invoice_id?: string | null
+          sections?: Json
+          share_token?: string | null
+          first_viewed_at?: string | null
+          last_viewed_at?: string | null
+          view_count?: number
+          accepted_name?: string | null
+          accepted_signature?: string | null
+          decided_by_customer?: boolean
+          reminded_expiry_at?: string | null
+          reminded_unopened_at?: string | null
+          proforma_id?: string | null
+          sent_at?: string | null
+          decided_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      receipts: {
+        Row: {
+          amount: number
+          branch_id: string | null
+          client_id: string
+          created_at: string
+          id: string
+          kind: string
+          method: Database["public"]["Enums"]["payment_mode"]
+          notes: string | null
+          number: string | null
+          received_on: string
+          recorded_by: string | null
+          reference_no: string | null
+          workspace_id: string
+        }
+        Insert: {
+          amount: number
+          branch_id?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          kind?: string
+          method: Database["public"]["Enums"]["payment_mode"]
+          notes?: string | null
+          number?: string | null
+          received_on?: string
+          recorded_by?: string | null
+          reference_no?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          method?: Database["public"]["Enums"]["payment_mode"]
+          notes?: string | null
+          number?: string | null
+          received_on?: string
+          recorded_by?: string | null
+          reference_no?: string | null
+          workspace_id?: string
         }
         Relationships: []
       }
@@ -2481,6 +2988,7 @@ export type Database = {
       }
       workspace_members: {
         Row: {
+          branch_id: string | null
           can_add_own_work: boolean
           is_active: boolean
           joined_at: string
@@ -2489,6 +2997,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
           joined_at?: string
@@ -2497,6 +3006,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
           joined_at?: string
@@ -2516,6 +3026,22 @@ export type Database = {
       }
       workspace_settings: {
         Row: {
+          tally_ledgers: Json
+          stage_labels: Json
+          reminder_before_days: number | null
+          reminder_on_due: boolean
+          reminder_after_days: number[]
+          reminder_message: string | null
+          quote_valid_days: number
+          quote_terms: string | null
+          quote_template: string
+          gst_status: string
+          state_code: string | null
+          upi_id: string | null
+          upi_name: string | null
+          number_by_fy: boolean
+          number_by_branch: boolean
+          doc_prefixes: Json
           lead_questions: Json
           address: string | null
           bank_details: string | null
@@ -2550,6 +3076,22 @@ export type Database = {
           stuck_lock_time: string
         }
         Insert: {
+          tally_ledgers?: Json
+          stage_labels?: Json
+          reminder_before_days?: number | null
+          reminder_on_due?: boolean
+          reminder_after_days?: number[]
+          reminder_message?: string | null
+          quote_valid_days?: number
+          quote_terms?: string | null
+          quote_template?: string
+          gst_status?: string
+          state_code?: string | null
+          upi_id?: string | null
+          upi_name?: string | null
+          number_by_fy?: boolean
+          number_by_branch?: boolean
+          doc_prefixes?: Json
           lead_questions?: Json
           address?: string | null
           bank_details?: string | null
@@ -2584,6 +3126,22 @@ export type Database = {
           stuck_lock_time?: string
         }
         Update: {
+          tally_ledgers?: Json
+          stage_labels?: Json
+          reminder_before_days?: number | null
+          reminder_on_due?: boolean
+          reminder_after_days?: number[]
+          reminder_message?: string | null
+          quote_valid_days?: number
+          quote_terms?: string | null
+          quote_template?: string
+          gst_status?: string
+          state_code?: string | null
+          upi_id?: string | null
+          upi_name?: string | null
+          number_by_fy?: boolean
+          number_by_branch?: boolean
+          doc_prefixes?: Json
           lead_questions?: Json
           address?: string | null
           bank_details?: string | null
@@ -2718,8 +3276,40 @@ export type Database = {
       }
     }
     Views: {
+      client_balances: {
+        Row: {
+          advance: number | null
+          balance: number | null
+          billed: number | null
+          client_id: string | null
+          company_name: string | null
+          credit_days: number | null
+          credit_limit: number | null
+          credited: number | null
+          opening_balance: number | null
+          opening_balance_date: string | null
+          opening_due: number | null
+          received: number | null
+          refunded: number | null
+          workspace_id: string | null
+        }
+        Relationships: []
+      }
       invoices_with_status: {
         Row: {
+          doc_kind: string | null
+          supply_state: string | null
+          original_invoice_id: string | null
+          note_reason: string | null
+          round_off: boolean | null
+          round_off_amount: number | null
+          taxable_total: number | null
+          cgst_total: number | null
+          sgst_total: number | null
+          igst_total: number | null
+          amount_credited: number | null
+          reverse_charge: boolean | null
+          branch_id: string | null
           amount_paid: number | null
           assigned_to: string | null
           balance_due: number | null
@@ -2836,6 +3426,78 @@ export type Database = {
       }
     }
     Functions: {
+      find_duplicates: {
+        Args: { p_ws: string; p_phone: string | null; p_email: string | null; p_exclude?: string | null }
+        Returns: { kind: string; id: string; name: string; status: string; owner: string | null }[]
+      }
+      record_receipt: {
+        Args: { p_workspace_id: string; p_receipt: Json; p_allocations?: Json }
+        Returns: string
+      }
+      apply_advance: {
+        Args: { p_invoice: string; p_amount: number }
+        Returns: number
+      }
+      record_refund: {
+        Args: { p_workspace_id: string; p_refund: Json }
+        Returns: string
+      }
+      client_ledger: {
+        Args: { p_client: string }
+        Returns: { entry_date: string | null; entry_type: string; doc_id: string | null; number: string | null; details: string; debit: number; credit: number }[]
+      }
+      cash_book: {
+        Args: { p_workspace_id: string; p_from: string; p_to: string; p_branch?: string | null }
+        Returns: { method: Database["public"]["Enums"]["payment_mode"]; opening: number; money_in: number; money_out: number; closing: number }[]
+      }
+      mark_invoice_reminded: {
+        Args: { p_invoice: string }
+        Returns: undefined
+      }
+      share_quote: {
+        Args: { p_quote: string }
+        Returns: string
+      }
+      public_quote: {
+        Args: { p_token: string }
+        Returns: Json
+      }
+      public_quote_decide: {
+        Args: { p_token: string; p_decision: string; p_name: string; p_signature?: string | null; p_reason?: string | null }
+        Returns: string
+      }
+      public_quote_comment: {
+        Args: { p_token: string; p_name: string; p_body: string }
+        Returns: undefined
+      }
+      save_quote: {
+        Args: { p_workspace_id: string; p_quote_id: string | null; p_header: Json; p_items: Json; p_mark_sent?: boolean }
+        Returns: string
+      }
+      set_quote_status: {
+        Args: { p_quote: string; p_status: string; p_reason?: string | null }
+        Returns: undefined
+      }
+      convert_quote_to_invoice: {
+        Args: { p_quote: string }
+        Returns: string
+      }
+      copy_quote: {
+        Args: { p_quote: string; p_doc_type?: string | null }
+        Returns: string
+      }
+      gst_states: {
+        Args: Record<PropertyKey, never>
+        Returns: { code: string; name: string }[]
+      }
+      preview_document_number: {
+        Args: { p_ws: string; p_type: string; p_branch?: string | null; p_date?: string | null }
+        Returns: string
+      }
+      set_next_document_number: {
+        Args: { p_ws: string; p_type: string; p_branch: string | null; p_next: number }
+        Returns: string
+      }
       company_record_file_limits: {
         Args: { p_ws: string }
         Returns: Json
@@ -3127,7 +3789,7 @@ export type Database = {
     Enums: {
       billing_period: "monthly" | "quarterly" | "half_yearly" | "yearly"
       member_role: "owner" | "admin" | "staff"
-      payment_mode: "bank_transfer" | "upi" | "cheque" | "cash" | "other"
+      payment_mode: "bank_transfer" | "upi" | "cheque" | "cash" | "card" | "other"
       pin_purpose: "signup" | "reset" | "platform_admin"
       request_status: "pending" | "approved" | "rejected"
       subscription_state: "trial" | "active" | "suspended"
@@ -3260,7 +3922,7 @@ export const Constants = {
     Enums: {
       billing_period: ["monthly", "quarterly", "half_yearly", "yearly"],
       member_role: ["owner", "admin", "staff"],
-      payment_mode: ["bank_transfer", "upi", "cheque", "cash", "other"],
+      payment_mode: ["bank_transfer", "upi", "cheque", "cash", "card", "other"],
       pin_purpose: ["signup", "reset", "platform_admin"],
       request_status: ["pending", "approved", "rejected"],
       subscription_state: ["trial", "active", "suspended"],

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { applyStageLabels } from "./leads/leadShared";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { supabase, type Tables } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -43,7 +44,7 @@ export default function WorkspaceLayout() {
       const memberRole = memberships.find((m) => m.workspace_id === ws.id)?.role ?? null;
       const [{ data: status }, { data: settings }, { data: open }] = await Promise.all([
         supabase.rpc("workspace_status", { ws: ws.id }),
-        supabase.from("workspace_settings").select("logo_path").eq("workspace_id", ws.id).maybeSingle(),
+        supabase.from("workspace_settings").select("logo_path, stage_labels").eq("workspace_id", ws.id).maybeSingle(),
         // The Super Admin acting as this company's owner.
         !memberRole && isPlatformAdmin
           ? supabase.from("support_sessions").select("expires_at").eq("workspace_id", ws.id)
@@ -53,6 +54,7 @@ export default function WorkspaceLayout() {
       ]);
       if (cancelled) return;
       setLogoPath(settings?.logo_path ?? null);
+      applyStageLabels(settings?.stage_labels);
       const { plan, ...workspace } = ws as Tables<"workspaces"> & { plan: Tables<"plans"> | null };
       const support = open ? { until: open.expires_at } : null;
       const role = memberRole ?? (support ? "owner" : null);
@@ -173,10 +175,15 @@ export default function WorkspaceLayout() {
     {
       label: "Money",
       items: [
+        ctx.hasModule("invoicing") && { to: "estimates", label: "Estimates", icon: "estimate" },
         ctx.hasModule("invoicing") && admin && { to: "invoices", label: "Invoices", icon: "invoice" },
+        ctx.hasModule("invoicing") && admin && { to: "payments", label: "Payments", icon: "rupee" },
+        ctx.hasModule("invoicing") && { to: "expenses", label: "Expenses", icon: "wallet" },
+        ctx.hasModule("invoicing") && { to: "products", label: "Products & services", icon: "box" },
         ctx.hasModule("invoicing") && admin && { to: "recurring", label: "Recurring billing", icon: "recurring" },
         ctx.hasModule("invoicing") && admin && { to: "calendar", label: "Billing calendar", icon: "calendar" },
         ctx.hasModule("ad_funds") && admin && { to: "ad-funds", label: "Ad funds", icon: "megaphone" },
+        admin && { to: "reports", label: "Reports", icon: "dashboard" },
       ],
     },
     {

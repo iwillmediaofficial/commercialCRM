@@ -58,6 +58,7 @@ function CalendarPage() {
         .select("*")
         .eq("workspace_id", workspace.id)
         .neq("status", "cancelled")
+        .neq("doc_kind", "credit_note")
         .gte("due_date", gridStart)
         .lte("due_date", gridEnd)
         .order("due_date"),

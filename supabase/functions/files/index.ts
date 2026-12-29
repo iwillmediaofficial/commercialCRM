@@ -11,6 +11,7 @@
 // POST { action: "health" }             -> { ok, bucket }  checks the R2 keys can reach the bucket (no data returned)
 // POST multipart/form-data { entity_type: "upi_qr", file } -> { key }  Super Admin's UPI QR code
 // POST { action: "upi_qr" }             -> { url }   link to the UPI QR code (signed in)
+// Expense bills (entity_type "expense") are always allowed, like company records.
 //
 // Secrets (Supabase > Edge Functions > Secrets): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 // R2_SECRET_ACCESS_KEY, R2_BUCKET.
@@ -27,7 +28,7 @@ const R2_BUCKET = Deno.env.get("R2_BUCKET");
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const LINK_SECONDS = 600;
-const ENTITY_TYPES = ["work_item", "client", "lead", "invoice", "workspace", "profile", "renewal", "lead_form", "company_record"];
+const ENTITY_TYPES = ["work_item", "client", "lead", "invoice", "workspace", "profile", "renewal", "lead_form", "company_record", "expense"];
 // Attachments the Super Admin switches on per company (workspaces.attachments_enabled).
 const ATTACHMENT_TYPES = ["work_item", "client", "lead", "invoice"];
 // No HTML, SVG or scripts: they could run code when opened.

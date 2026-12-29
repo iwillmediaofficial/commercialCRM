@@ -15,6 +15,7 @@ import LeadModal, { type Lead } from "./LeadModal";
 import ConvertModal from "./ConvertModal";
 import { LostReasonModal, followUpTone, whenLabel } from "./followUp";
 import { ago } from "./LeadTimeline";
+import { INDUSTRIES, KERALA_DISTRICTS } from "../../../lib/kerala";
 import { lockTimeLabel, useLeadLock } from "./leadLock";
 import { SOURCES, STAGES, STAGE_LABEL, STAGE_TONE, parseFields, type FormField, type Stage } from "./leadShared";
 
@@ -70,6 +71,8 @@ function LeadsPage() {
   const [q, setQ] = useState("");
   const [stage, setStage] = useState("");
   const [source, setSource] = useState("");
+  const [district, setDistrict] = useState("");
+  const [industry, setIndustry] = useState("");
   const [assignee, setAssignee] = useState("");
   const [check, setCheck] = useState(""); // "<question key>\t<answer>", or "<key>\t" for unanswered
   // Where leads came from ("link:<id>", "form:<id>", "import:<id>", "manual") and the Sheet tab,
@@ -137,13 +140,15 @@ function LeadsPage() {
   useEffect(() => {
     setPage(0);
     setBoardLimit({});
-  }, [term, remarkHits, stage, source, assignee, check, from, sheetTab, view]);
+  }, [term, remarkHits, stage, source, assignee, check, from, sheetTab, view, district, industry]);
 
   // All leads matching the search and filters (stage is applied by the caller).
   const matching = useCallback(() => {
     const base = () => supabase.from("leads").select("*", { count: "exact" }).eq("workspace_id", workspace.id);
     const filter = (qb: ReturnType<typeof base>) => {
       if (source) qb = qb.eq("source", source);
+      if (district) qb = qb.eq("district", district);
+      if (industry) qb = qb.eq("industry", industry);
       qb = applyOrigin(qb, from, sheetTab);
       if (assignee === "none") qb = qb.is("assigned_to", null);
       else if (assignee) qb = qb.eq("assigned_to", assignee);
@@ -154,14 +159,14 @@ function LeadsPage() {
       const safe = term.replace(/[,()*%_\\:"']/g, " ").trim();
       if (safe) {
         const like = `%${safe}%`;
-        const ors = ["name", "phone", "email", "company", "last_remark"].map((c) => `${c}.ilike.${like}`);
+        const ors = ["name", "phone", "email", "company", "last_remark", "whatsapp", "locality", "pincode", "name_ml"].map((c) => `${c}.ilike.${like}`);
         if (remarkHits.length) ors.push(`id.in.(${remarkHits.join(",")})`);
         qb = qb.or(ors.join(","));
       }
       return qb;
     };
     return filter(base());
-  }, [workspace.id, source, assignee, check, from, sheetTab, term, remarkHits]);
+  }, [workspace.id, source, assignee, check, from, sheetTab, term, remarkHits, district, industry]);
 
   const load = useCallback(async () => {
 
@@ -271,8 +276,8 @@ function LeadsPage() {
     const rows = all;
     downloadCsv(
                 "leads.csv",
-                ["Name", "Company", "Phone", "Email", "Source", "Came from", "Campaign", "Stage", "Lost reason", "Value", "Score", "Assigned to", ...questions.map((x) => x.label), "Next follow-up", "Last contact", "Last remark", "Added"],
-                rows.map((l) => [l.name, l.company, l.phone, l.email, l.source, originLabel(l, origins) ?? "Added by hand", l.campaign_details, STAGE_LABEL[l.stage as Stage], l.lost_reason, l.value, l.score, nameOf(people, l.assigned_to),
+                ["Name", "Company", "Phone", "Email", "Source", "Came from", "Campaign", "Stage", "Lost reason", "Value", "Score", "Assigned to", "WhatsApp", "District", "Locality", "PIN", "Industry", ...questions.map((x) => x.label), "Next follow-up", "Last contact", "Last remark", "Added"],
+                rows.map((l) => [l.name, l.company, l.phone, l.email, l.source, originLabel(l, origins) ?? "Added by hand", l.campaign_details, STAGE_LABEL[l.stage as Stage], l.lost_reason, l.value, l.score, nameOf(people, l.assigned_to), l.whatsapp, l.district, l.locality, l.pincode, l.industry,
                   ...questions.map((x) => parseAnswers(l.answers)[x.key] ?? ""),
                   l.follow_up_at ? new Date(l.follow_up_at).toLocaleString("en-IN") : "", l.last_contacted_at ? new Date(l.last_contacted_at).toLocaleString("en-IN") : "",
                   l.last_remark, l.created_at.slice(0, 10)]),
@@ -417,6 +422,14 @@ function LeadsPage() {
         <Select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Source">
           <option value="">All sources</option>
           {sourceOptions.map((s) => <option key={s}>{s}</option>)}
+        </Select>
+        <Select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District">
+          <option value="">All districts</option>
+          {KERALA_DISTRICTS.map((d) => <option key={d}>{d}</option>)}
+        </Select>
+        <Select value={industry} onChange={(e) => setIndustry(e.target.value)} aria-label="Industry">
+          <option value="">All industries</option>
+          {INDUSTRIES.map((d) => <option key={d}>{d}</option>)}
         </Select>
         <OriginFilter workspaceId={workspace.id} origins={origins} from={from} tab={sheetTab} onChange={setOrigin} />
         <Select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assigned to">
@@ -611,7 +624,7 @@ function LeadsPage() {
               </table>
             </div>
           ) : (
-            <Empty>{term || stage || source || from || assignee || check ? "No leads match these filters." : "No leads yet. Add one, or share a lead form."}</Empty>
+            <Empty>{term || stage || source || from || assignee || check || district || industry ? "No leads match these filters." : "No leads yet. Add one, or share a lead form."}</Empty>
           )}
           {listTotal > PAGE_SIZE && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">

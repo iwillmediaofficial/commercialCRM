@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installErrorReporting } from "./lib/errors";
 import { setupPwa } from "./lib/pwa";
+import "@fontsource/noto-sans-malayalam/400.css";
+import "@fontsource/noto-sans-malayalam/600.css";
 import "./index.css";
 
 installErrorReporting();

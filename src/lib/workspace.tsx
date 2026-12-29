@@ -11,7 +11,7 @@ export type WorkspaceCtx = {
   status: WorkspaceStatus;
   isAdmin: boolean;
   canWrite: boolean;
-  hasModule: (m: "leads" | "work" | "invoicing" | "ad_funds") => boolean;
+  hasModule: (m: "leads" | "work" | "invoicing" | "ad_funds" | "sales_pro") => boolean;
 };
 
 export const WorkspaceContext = createContext<WorkspaceCtx | null>(null);

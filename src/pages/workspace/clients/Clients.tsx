@@ -7,6 +7,8 @@ import { inr } from "../../../lib/format";
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner, Textarea } from "../../../components/ui";
 import { ImagePicker, StoredImage } from "../../../components/Files";
 import ClientDrawer from "./ClientDrawer";
+import { CustomerFieldsInputs, DuplicateWarning, extraError, extraFrom, extraRow } from "../../../components/CustomerFields";
+import { useMembers } from "../../../lib/members";
 import { AD_PLATFORMS, platformLabel } from "./platforms";
 
 type Client = Tables<"clients">;
@@ -69,6 +71,10 @@ export default function Clients() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"active" | "inactive" | "">("active");
   const [dmOnly, setDmOnly] = useState(false);
+  const [district, setDistrict] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [owner, setOwner] = useState("");
+  const people = useMembers(workspace.id);
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [viewing, setViewing] = useState<Client | null>(null);
   const [params, setParams] = useSearchParams();
@@ -112,8 +118,13 @@ export default function Clients() {
     (c) =>
       (!statusFilter || c.status === statusFilter) &&
       (!dmOnly || c.is_dm_client) &&
-      (!q || [c.company_name, c.contact_person, c.email, c.phone, c.gstin].some((v) => v?.toLowerCase().includes(q))),
+      (!district || c.district === district) &&
+      (!industry || c.industry === industry) &&
+      (!owner || (owner === "none" ? !c.assigned_to : c.assigned_to === owner)) &&
+      (!q || [c.company_name, c.contact_person, c.email, c.phone, c.gstin, c.whatsapp, c.locality, c.pincode, c.name_ml].some((v) => v?.toLowerCase().includes(q))),
   );
+  const districts = [...new Set(clients.map((c) => c.district).filter(Boolean) as string[])].sort();
+  const industries = [...new Set(clients.map((c) => c.industry).filter(Boolean) as string[])].sort();
 
   return (
     <>
@@ -148,12 +159,29 @@ export default function Clients() {
           </div>
         )}
 
-        <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto]">
           <Input placeholder="Search by name, contact, phone, email or GSTIN" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "active" | "inactive" | "")}>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
             <option value="">All</option>
+          </Select>
+          {districts.length > 0 && (
+            <Select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District">
+              <option value="">All districts</option>
+              {districts.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          )}
+          {industries.length > 0 && (
+            <Select value={industry} onChange={(e) => setIndustry(e.target.value)} aria-label="Industry">
+              <option value="">All industries</option>
+              {industries.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          )}
+          <Select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Salesperson">
+            <option value="">Any salesperson</option>
+            <option value="none">No salesperson</option>
+            {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}
           </Select>
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={dmOnly} onChange={(e) => setDmOnly(e.target.checked)} />
@@ -226,6 +254,9 @@ export default function Clients() {
 function ClientForm({ client, onClose, onSaved }: { client: Client | null; onClose: () => void; onSaved: (c: Client) => void }) {
   const { workspace } = useWorkspace();
   const [form, setForm] = useState<Form>(client ? toForm(client) : EMPTY);
+  const [extra, setExtra] = useState(() => extraFrom(client));
+  const [assigned, setAssigned] = useState(client?.assigned_to ?? "");
+  const people = useMembers(workspace.id);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -235,6 +266,8 @@ function ClientForm({ client, onClose, onSaved }: { client: Client | null; onClo
     e.preventDefault();
     setError("");
     if (!form.company_name.trim()) return setError("Enter the client's company name.");
+    const xe = extraError(extra);
+    if (xe) return setError(xe);
     setSaving(true);
     const row = {
       company_name: form.company_name.trim(),
@@ -250,6 +283,8 @@ function ClientForm({ client, onClose, onSaved }: { client: Client | null; onClo
       monthly_ad_target: form.is_dm_client ? Number(form.monthly_ad_target || 0) : 0,
       ad_platforms: form.is_dm_client ? form.ad_platforms : [],
       logo_path: form.logo_path,
+      ...extraRow(extra),
+      assigned_to: assigned || null,
     };
     const res = client
       ? await supabase.from("clients").update(row).eq("workspace_id", workspace.id).eq("id", client.id).select().single()
@@ -284,6 +319,14 @@ function ClientForm({ client, onClose, onSaved }: { client: Client | null; onClo
           </Field>
           <Field label="Email">
             <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
+          </Field>
+          <DuplicateWarning phone={form.phone} whatsapp={extra.whatsapp} email={form.email} exclude={client?.id} />
+          <CustomerFieldsInputs v={extra} onChange={setExtra} phone={form.phone} />
+          <Field label="Salesperson">
+            <Select value={assigned} onChange={(e) => setAssigned(e.target.value)}>
+              <option value="">Nobody</option>
+              {people.filter((p) => p.is_active || p.user_id === assigned).map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}
+            </Select>
           </Field>
           <Field label="Website">
             <Input value={form.website} placeholder="example.com" onChange={(e) => set("website", e.target.value)} />

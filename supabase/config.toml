@@ -15,3 +15,6 @@ verify_jwt = false
 # push is called by the database (no sign-in) and checks freshness itself.
 [functions.push]
 verify_jwt = false
+
+[functions.quote-files]
+verify_jwt = false

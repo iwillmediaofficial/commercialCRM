@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 
-export type PlanModule = "leads" | "work" | "invoicing" | "ad_funds";
+export type PlanModule = "leads" | "work" | "invoicing" | "ad_funds" | "sales_pro";
 
 export type SitePlan = {
   name: string;

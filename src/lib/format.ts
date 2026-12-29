@@ -16,21 +16,26 @@ export const MODES: [PaymentMode, string][] = [
   ["upi", "UPI"],
   ["cheque", "Cheque"],
   ["cash", "Cash"],
+  ["card", "Card"],
   ["other", "Other"],
 ];
 export const MODE_LABEL = Object.fromEntries(MODES) as Record<PaymentMode, string>;
 
 // Optional modules a plan can switch on; the rest are always on.
-export const MODULES: ["leads" | "work" | "invoicing" | "ad_funds", string][] = [
+export const MODULES: ["leads" | "work" | "invoicing" | "ad_funds" | "sales_pro", string][] = [
   ["leads", "Leads"],
   ["work", "Work items"],
   ["invoicing", "Invoicing and recurring billing"],
   ["ad_funds", "Ad funds"],
+  ["sales_pro", "Proposals, customer link, expense approval, branches and full reports"],
 ];
+
 
 export function inr(n: number | string | null | undefined) {
   const v = Number(n ?? 0);
-  const text = `₹${Math.abs(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  // Whole rupees stay short (₹37,410); paise always show two digits (₹2,853.30).
+  const whole = Math.abs(Math.round(v * 100)) % 100 === 0;
+  const text = `₹${Math.abs(v).toLocaleString("en-IN", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`;
   return v < 0 ? `-${text}` : text;
 }
 
@@ -129,4 +134,29 @@ export function rupeesInWords(amount: number) {
   const paise = paiseTotal % 100;
   const r = `Rupees ${rupees ? indianWords(rupees) : "Zero"}`;
   return paise ? `${r} and ${twoDigits(paise)} Paise Only` : `${r} Only`;
+}
+
+// Copies text; falls back to the old copy command where the clipboard API is
+// blocked (some in-app browsers and non-secure pages).
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    box.remove();
+    return ok;
+  }
 }

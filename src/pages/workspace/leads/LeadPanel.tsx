@@ -32,7 +32,7 @@ type Props = {
 const CONTACT_KINDS = ["call", "whatsapp", "meeting"];
 
 export default function LeadPanel({ leadId, questions, people, me, hasNext, onSaved, onBack, inDrawer, onFullDetails }: Props) {
-  const { workspace, isAdmin, canWrite } = useWorkspace();
+  const { workspace, isAdmin, canWrite, hasModule } = useWorkspace();
   const origins = useLeadOrigins(workspace.id);
   const { logContact } = useContactLog();
   const [lead, setLead] = useState<Lead | null>(null);
@@ -175,6 +175,11 @@ export default function LeadPanel({ leadId, questions, people, me, hasNext, onSa
             <a href={wa} target="_blank" rel="noreferrer" onClick={() => contact("whatsapp")} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">
               WhatsApp
             </a>
+          )}
+          {hasModule("invoicing") && canWrite && (
+            <Link to={`/w/${workspace.slug}/estimates?new=1&lead=${lead.id}`} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              Estimate
+            </Link>
           )}
           {onFullDetails ? (
             <button type="button" onClick={onFullDetails} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">

@@ -34,12 +34,18 @@ const Work = lazy(() => import("./pages/workspace/work/Work"));
 const Timesheets = lazy(() => import("./pages/workspace/time/Timesheets"));
 const Invoices = lazy(() => import("./pages/workspace/invoices/Invoices"));
 const Recurring = lazy(() => import("./pages/workspace/invoices/Recurring"));
+const Quotes = lazy(() => import("./pages/workspace/quotes/Quotes"));
+const Reports = lazy(() => import("./pages/workspace/reports/Reports"));
+const CustomerPayments = lazy(() => import("./pages/workspace/payments/Payments"));
+const Expenses = lazy(() => import("./pages/workspace/expenses/Expenses"));
+const Products = lazy(() => import("./pages/workspace/products/Products"));
 const BillingCalendar = lazy(() => import("./pages/workspace/invoices/Calendar"));
 const AdFunds = lazy(() => import("./pages/workspace/adfunds/AdFunds"));
 const Assets = lazy(() => import("./pages/workspace/assets/Assets"));
 const TeamBoard = lazy(() => import("./pages/workspace/board/TeamBoard"));
 const WorkspaceSettings = lazy(() => import("./pages/workspace/settings/Settings"));
 const PublicForm = lazy(() => import("./pages/PublicForm"));
+const PublicQuote = lazy(() => import("./pages/PublicQuote"));
 const Landing = lazy(() => import("./pages/public/Landing"));
 const Terms = lazy(() => import("./pages/public/Terms"));
 const Privacy = lazy(() => import("./pages/public/Privacy"));
@@ -68,6 +74,7 @@ const router = createBrowserRouter([
       { path: "/signup", element: <Signup /> },
       { path: "/reset", element: <Reset /> },
       { path: "/f/:slug", element: <PublicForm /> },
+      { path: "/q/:token", element: <PublicQuote /> },
       { path: "/form/:slug", element: <PublicForm /> },
       { path: "/terms", element: <Terms /> },
       { path: "/privacy", element: <Privacy /> },
@@ -104,6 +111,11 @@ const router = createBrowserRouter([
           { path: "work", element: <Work /> },
           { path: "time", element: <Timesheets /> },
           { path: "invoices", element: <Invoices /> },
+          { path: "products", element: <Products /> },
+          { path: "estimates", element: <Quotes /> },
+          { path: "payments", element: <CustomerPayments /> },
+          { path: "expenses", element: <Expenses /> },
+          { path: "reports", element: <Reports /> },
           { path: "recurring", element: <Recurring /> },
           { path: "calendar", element: <BillingCalendar /> },
           { path: "ad-funds", element: <AdFunds /> },
