@@ -53,7 +53,7 @@ export function QuoteEditor({
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const { workspace, isAdmin } = useWorkspace();
+  const { workspace, isAdmin, hasModule } = useWorkspace();
   const { session } = useAuth();
   const user = session?.user;
   const states = useGstStates();
@@ -306,7 +306,7 @@ export function QuoteEditor({
           <Field label="Type">
             <Select value={form.doc_type} disabled={status !== "draft"} onChange={(e) => set({ doc_type: e.target.value as DocType })}>
               <option value="estimate">Estimate / quotation</option>
-              <option value="proposal">Proposal (sections + prices)</option>
+              {(hasModule("sales_pro") || form.doc_type === "proposal") && <option value="proposal">Proposal (sections + prices)</option>}
               <option value="proforma">Pro forma invoice</option>
             </Select>
           </Field>

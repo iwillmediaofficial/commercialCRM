@@ -32,6 +32,9 @@ const PRESETS: [string, string, () => [string, string]][] = [
   ["lastfy", "Last financial year", () => [addMonths(fyStart(todayIst()), -12), new Date(Date.parse(fyStart(todayIst())) - 86400e3).toISOString().slice(0, 10)]],
 ];
 
+// Reports every plan gets; the rest come with Pro Agency and Enterprise.
+const BASIC = new Set(["leads", "followups", "sales", "invoices", "collections", "outstanding", "expenses", "gst"]);
+
 const fmt = (c: Col, v: unknown) => {
   if (v == null || v === "") return "";
   if (c.money) return inr(Number(v));
@@ -49,6 +52,8 @@ export default function Reports() {
   const reportId = params.get("r") || "sales";
   const accountant = reportId === "accountant";
   const report = REPORTS.find((r) => r.id === reportId) ?? REPORTS[0];
+  const isLocked = (id: string) => !hasModule("sales_pro") && !BASIC.has(id);
+  const locked = !accountant && isLocked(report.id);
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState<{ from: string; to: string }>(() => {
     const [from, to] = PRESETS[1][2]();
@@ -90,7 +95,7 @@ export default function Reports() {
   }, [workspace.id, range, branch, staff, memberBranch, people, clients, branches]);
 
   useEffect(() => {
-    if (!ctx || accountant) return;
+    if (!ctx || accountant || locked) return;
     let off = false;
     setLoading(true);
     setError("");
@@ -107,7 +112,7 @@ export default function Reports() {
     return () => {
       off = true;
     };
-  }, [ctx, report, accountant]);
+  }, [ctx, report, accountant, locked]);
 
   if (!isAdmin && role !== null)
     return (
@@ -235,7 +240,7 @@ export default function Reports() {
             list.length ? (
               <optgroup key={s} label={s}>
                 {list.map((r) => (
-                  <option key={r.id} value={r.id}>{r.title}</option>
+                  <option key={r.id} value={r.id}>{r.title}{isLocked(r.id) ? " (Pro)" : ""}</option>
                 ))}
               </optgroup>
             ) : null,
@@ -257,6 +262,7 @@ export default function Reports() {
                   className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${r.id === report.id ? "bg-brand-700 text-white" : "text-slate-700 hover:bg-slate-100"}`}
                 >
                   {r.title}
+                  {isLocked(r.id) && <span className="ml-1 rounded bg-slate-200 px-1 text-[10px] font-semibold text-slate-600">PRO</span>}
                 </button>
               ))}
             </div>
@@ -277,6 +283,10 @@ export default function Reports() {
       </nav>
       {accountant ? (
         <AccountantExports />
+      ) : locked ? (
+        <Card title={report.title}>
+          <p className="text-sm text-slate-600">This report is part of the Pro Agency and Enterprise plans. Ask us to move your company to one of them to see it.</p>
+        </Card>
       ) : (
       <Card
         title={report.title}
@@ -343,7 +353,7 @@ export default function Reports() {
         {loading || !result ? <Spinner /> : body}
       </Card>
       )}
-      {result && !accountant &&
+      {result && !accountant && !locked &&
         createPortal(
           <div id="quote-print-root">
             <div className="quote-doc space-y-2 text-slate-800">

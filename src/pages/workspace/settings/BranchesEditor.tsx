@@ -5,16 +5,17 @@ import { stateName, useGstStates, validGstin } from "../../../lib/gst";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Textarea } from "../../../components/ui";
 
 // Branches: own address, GSTIN and number series. People are put in a branch on the Team page.
-export default function BranchesEditor({ workspaceId, readOnly, onChange }: { workspaceId: string; readOnly: boolean; onChange: () => void }) {
+export default function BranchesEditor({ workspaceId, readOnly, onChange, pro }: { workspaceId: string; readOnly: boolean; onChange: () => void; pro: boolean }) {
   const { branches, loaded, reload } = useBranches(workspaceId);
   const states = useGstStates();
   const [editing, setEditing] = useState<Branch | "new" | null>(null);
 
   return (
-    <Card title="Branches" actions={!readOnly && <Button variant="secondary" onClick={() => setEditing("new")}>Add branch</Button>}>
+    <Card title="Branches" actions={!readOnly && (pro || branches.length === 0) && <Button variant="secondary" onClick={() => setEditing("new")}>Add branch</Button>}>
       <p className="-mt-2 mb-3 text-sm text-slate-500">
         For companies with more than one shop or office. Each branch can have its own address, GSTIN and invoice numbers, and reports can be
         filtered by branch. Leave this empty if you have one location.
+        {!pro && " More than one branch is part of the Pro Agency and Enterprise plans."}
       </p>
       {loaded && branches.length === 0 ? (
         <p className="text-sm text-slate-500">No branches yet.</p>

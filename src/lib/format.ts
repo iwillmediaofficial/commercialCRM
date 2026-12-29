@@ -22,12 +22,14 @@ export const MODES: [PaymentMode, string][] = [
 export const MODE_LABEL = Object.fromEntries(MODES) as Record<PaymentMode, string>;
 
 // Optional modules a plan can switch on; the rest are always on.
-export const MODULES: ["leads" | "work" | "invoicing" | "ad_funds", string][] = [
+export const MODULES: ["leads" | "work" | "invoicing" | "ad_funds" | "sales_pro", string][] = [
   ["leads", "Leads"],
   ["work", "Work items"],
   ["invoicing", "Invoicing and recurring billing"],
   ["ad_funds", "Ad funds"],
+  ["sales_pro", "Proposals, customer link, expense approval, branches and full reports"],
 ];
+
 
 export function inr(n: number | string | null | undefined) {
   const v = Number(n ?? 0);

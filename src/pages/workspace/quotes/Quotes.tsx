@@ -58,7 +58,7 @@ function useQuoteLeads(workspaceId: string) {
 }
 
 function QuoteList() {
-  const { workspace, canWrite } = useWorkspace();
+  const { workspace, canWrite, hasModule } = useWorkspace();
   const { settings, clients, loaded } = useBillingBasics();
   const leads = useQuoteLeads(workspace.id);
   const people = useMembers(workspace.id);
@@ -168,7 +168,7 @@ function QuoteList() {
             {canWrite && (
               <>
                 <Button variant="secondary" onClick={() => setCreating({ docType: "proforma" })} disabled={!loaded}>New pro forma</Button>
-                <Button variant="secondary" onClick={() => setCreating({ docType: "proposal" })} disabled={!loaded}>New proposal</Button>
+                {hasModule("sales_pro") && <Button variant="secondary" onClick={() => setCreating({ docType: "proposal" })} disabled={!loaded}>New proposal</Button>}
                 <Button onClick={() => setCreating({})} disabled={!loaded}>New estimate</Button>
               </>
             )}
@@ -300,7 +300,7 @@ function QuoteView({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { workspace, canWrite, isAdmin } = useWorkspace();
+  const { workspace, canWrite, isAdmin, hasModule } = useWorkspace();
   const states = useGstStates();
   const { branches } = useBranches(workspace.id);
   const logoUrl = useFileUrl(settings?.logo_path);
@@ -330,7 +330,7 @@ function QuoteView({
   }, [load]);
 
   // Every sent quote gets its customer link the first time someone who can edit it opens it.
-  const needsLink = !!quote && quote.status !== "draft" && !quote.share_token && canWrite;
+  const needsLink = !!quote && quote.status !== "draft" && !quote.share_token && canWrite && hasModule("sales_pro");
   useEffect(() => {
     if (!needsLink) return;
     supabase.rpc("share_quote", { p_quote: quoteId }).then(({ error }) => (error ? setError(error.message) : load()));

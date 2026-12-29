@@ -39,7 +39,7 @@ export default function Expenses() {
 }
 
 function ExpenseList() {
-  const { workspace, isAdmin, canWrite, role } = useWorkspace();
+  const { workspace, isAdmin, canWrite, role, hasModule } = useWorkspace();
   const admin = isAdmin || role === null;
   const people = useMembers(workspace.id);
   const { branches } = useBranches(workspace.id);
@@ -131,11 +131,15 @@ function ExpenseList() {
           actions={
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={exportCsv} disabled={!shown.length}>Export CSV</Button>
-              {canWrite && <Button onClick={() => setEditing("new")}>{admin ? "Add expense" : "Claim an expense"}</Button>}
+              {canWrite && (admin || hasModule("sales_pro")) && <Button onClick={() => setEditing("new")}>{admin ? "Add expense" : "Claim an expense"}</Button>}
             </div>
           }
         >
-          {!admin && <p className="mb-3 text-sm text-slate-500">Add what you spent for the company with a photo of the bill. An owner or admin approves it.</p>}
+          {!admin && (
+            <p className="mb-3 text-sm text-slate-500">
+              {hasModule("sales_pro") ? "Add what you spent for the company with a photo of the bill. An owner or admin approves it." : "Expense claims by staff are part of the Pro Agency and Enterprise plans. Ask an owner or admin to add expenses."}
+            </p>
+          )}
           <div className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} aria-label="From" />
             <Input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} aria-label="To" />

@@ -406,7 +406,7 @@ export default function WorkspaceSettings() {
         </div>
       )}
     </form>
-    <BranchesEditor workspaceId={workspace.id} readOnly={readOnly} onChange={() => setNumberVersion((v) => v + 1)} />
+    <BranchesEditor workspaceId={workspace.id} readOnly={readOnly} pro={hasModule("sales_pro")} onChange={() => setNumberVersion((v) => v + 1)} />
     {hasModule("leads") && <LeadQuestionsEditor workspaceId={workspace.id} initial={settings.lead_questions} readOnly={readOnly} />}
     </div>
   );
