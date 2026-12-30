@@ -534,7 +534,8 @@ function WhatsAppSetup({ w, onChanged }: { w: Row; onChanged: () => void }) {
         {numbers.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              {n.display_phone || "Number"} <span className="text-xs text-slate-500">ID {n.phone_number_id}{n.label ? ` · ${n.label}` : ""}</span>
+              {n.display_phone || "Number"} <span className="text-xs text-slate-500">ID {n.phone_number_id}{n.label ? ` · ${n.label}` : ""}
+                {n.connected_via === "signup" ? ` · connected by the company${n.shared_token_ok ? "" : " (needs reconnect within 60 days)"}` : ""}</span>
               {!n.is_active && <span className="ml-1 text-xs font-semibold text-slate-500">(unlinked)</span>}
             </span>
             <button className="text-xs font-medium text-brand-600 hover:underline" onClick={() => setActive(n, !n.is_active)}>

@@ -2956,32 +2956,47 @@ export type Database = {
       whatsapp_numbers: {
         Row: {
           created_at: string
+          connected_at: string | null
+          connected_by: string | null
+          connected_via: string
           display_phone: string | null
           id: string
           is_active: boolean
           label: string | null
           phone_number_id: string
+          shared_token_ok: boolean
           waba_id: string | null
+          verified_name: string | null
           workspace_id: string
         }
         Insert: {
           created_at?: string
+          connected_at?: string | null
+          connected_by?: string | null
+          connected_via?: string
           display_phone?: string | null
           id?: string
           is_active?: boolean
           label?: string | null
           phone_number_id: string
+          shared_token_ok?: boolean
           waba_id?: string | null
+          verified_name?: string | null
           workspace_id: string
         }
         Update: {
           created_at?: string
+          connected_at?: string | null
+          connected_by?: string | null
+          connected_via?: string
           display_phone?: string | null
           id?: string
           is_active?: boolean
           label?: string | null
           phone_number_id?: string
+          shared_token_ok?: boolean
           waba_id?: string | null
+          verified_name?: string | null
           workspace_id?: string
         }
         Relationships: []

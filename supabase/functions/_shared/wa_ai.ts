@@ -4,6 +4,7 @@
 //
 // Secret: ANTHROPIC_API_KEY (Supabase → Edge Functions → Secrets).
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { tokenForNumber } from "./wa_token.ts";
 
 export const AI_MODEL = "claude-haiku-5-5";
 const API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
@@ -178,7 +179,7 @@ export async function askAssistant(system: string, messages: Anthropic.MessagePa
 
 // Plain text to one WhatsApp number, from the company's linked number.
 export async function sendWhatsAppText(phoneNumberId: string, to: string, body: string) {
-  const token = Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "";
+  const token = await tokenForNumber(phoneNumberId);
   if (!token) return { waId: null, failure: "WhatsApp is not set up yet (missing access token)." };
   try {
     const res = await fetch(`https://graph.facebook.com/v23.0/${phoneNumberId}/messages`, {
