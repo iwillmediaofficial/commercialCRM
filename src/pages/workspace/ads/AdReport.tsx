@@ -35,7 +35,9 @@ type Report = {
 const n = (v: unknown) => Number(v ?? 0);
 const pct = (v: number | null | undefined, digits = 1) => (v == null || !isFinite(v) ? "–" : `${(v * 100).toFixed(digits)}%`);
 const money = (v: number | null | undefined) => (v == null || !isFinite(v) ? "–" : inr(Math.round(v * 100) / 100));
-const short = (v: number) => (v >= 100000 ? `₹${(v / 100000).toFixed(v >= 1000000 ? 0 : 1)}L` : v >= 1000 ? `₹${Math.round(v / 1000)}k` : `₹${Math.round(v)}`);
+// Short money for chart axes: keep one decimal when needed so ticks like ₹1.5k and ₹2k stay distinct.
+const trim = (x: number) => String(Number(x.toFixed(1)));
+const short = (v: number) => (v >= 100000 ? `₹${trim(v / 100000)}L` : v >= 1000 ? `₹${trim(v / 1000)}k` : `₹${Math.round(v)}`);
 const sum = (rows: Totals[], k: keyof Totals) => rows.reduce((s, r) => s + n(r[k]), 0);
 
 export default function AdReport() {
