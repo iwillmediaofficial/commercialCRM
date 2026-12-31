@@ -5,6 +5,8 @@ import { useWorkspace } from "../../../lib/workspace";
 import { date } from "../../../lib/format";
 import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner, Textarea } from "../../../components/ui";
 import { ImagePicker } from "../../../components/Files";
+import CampaignField from "../ads/CampaignField";
+import { setSourceCampaign } from "../ads/adShared";
 import { FIELD_TYPES, SLUG_RE, SOURCES, parseFields, safeColor, toKey, toSlug, type FieldType, type FormField } from "./leadShared";
 
 type LeadForm = Tables<"lead_forms">;
@@ -153,6 +155,7 @@ function FormEditor({
   const [optionText, setOptionText] = useState<string[]>(() => parseFields(form?.fields).map((f) => (f.options ?? []).join(", ")));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adCampaign, setAdCampaign] = useState("");
   const [logoPath, setLogoPath] = useState<string | null>(form?.logo_path ?? null);
   const [bannerPath, setBannerPath] = useState<string | null>(form?.banner_path ?? null);
 
@@ -226,9 +229,10 @@ function FormEditor({
       fields: cleaned,
     };
     setBusy(true);
-    const { error } = form
-      ? await supabase.from("lead_forms").update(row).eq("workspace_id", workspace.id).eq("id", form.id)
-      : await supabase.from("lead_forms").insert({ ...row, workspace_id: workspace.id, created_by: session?.user.id ?? null });
+    const { data: savedForm, error } = form
+      ? await supabase.from("lead_forms").update(row).eq("workspace_id", workspace.id).eq("id", form.id).select("id").single()
+      : await supabase.from("lead_forms").insert({ ...row, workspace_id: workspace.id, created_by: session?.user.id ?? null }).select("id").single();
+    if (!error && !form && savedForm) await setSourceCampaign(workspace.id, "form", savedForm.id, adCampaign);
     setBusy(false);
     if (error) {
       if (error.code === "23505" || /lead_forms_slug_key/.test(error.message)) return setError("That link name is already taken. Please try another one.");
@@ -280,6 +284,7 @@ function FormEditor({
                 {sources.map((s) => <option key={s}>{s}</option>)}
               </Select>
             </Field>
+            {!form && <CampaignField workspaceId={workspace.id} value={adCampaign} onChange={setAdCampaign} />}
             <Field label="Brand colour">
               <div className="flex items-center gap-2">
                 <input

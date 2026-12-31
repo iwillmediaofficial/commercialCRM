@@ -234,6 +234,249 @@ export type Database = {
           },
         ]
       }
+      ad_campaigns: {
+        Row: {
+          id: string
+          workspace_id: string
+          name: string
+          platform: string
+          branch_id: string | null
+          is_active: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          name: string
+          platform?: string
+          branch_id?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          name?: string
+          platform?: string
+          branch_id?: string | null
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ad_lead_routes: {
+        Row: {
+          id: string
+          workspace_id: string
+          origin_kind: string
+          origin_id: string
+          tab: string
+          campaign_id: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          origin_kind: string
+          origin_id: string
+          tab?: string
+          campaign_id?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          origin_kind?: string
+          origin_id?: string
+          tab?: string
+          campaign_id?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ad_lead_removed: {
+        Row: {
+          id: string
+          workspace_id: string
+          campaign_id: string
+          lead_date: string
+          stage: string
+          lost_reason: string | null
+          value: number | null
+          removed_by: string | null
+          removed_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          campaign_id: string
+          lead_date: string
+          stage: string
+          lost_reason?: string | null
+          value?: number | null
+          removed_by?: string | null
+          removed_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          campaign_id?: string
+          lead_date?: string
+          stage?: string
+          lost_reason?: string | null
+          value?: number | null
+          removed_by?: string | null
+          removed_at?: string
+        }
+        Relationships: []
+      }
+      ad_spend: {
+        Row: {
+          id: string
+          workspace_id: string
+          campaign_id: string
+          start_date: string
+          end_date: string
+          amount: number
+          gst: number
+          entry_source: string
+          import_id: string | null
+          notes: string | null
+          recorded_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          campaign_id: string
+          start_date: string
+          end_date: string
+          amount: number
+          gst?: number
+          entry_source?: string
+          import_id?: string | null
+          notes?: string | null
+          recorded_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          campaign_id?: string
+          start_date?: string
+          end_date?: string
+          amount?: number
+          gst?: number
+          entry_source?: string
+          import_id?: string | null
+          notes?: string | null
+          recorded_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ad_spend_imports: {
+        Row: {
+          id: string
+          workspace_id: string
+          file_name: string
+          rows_in_file: number
+          added: number
+          updated: number
+          unchanged: number
+          total_amount: number
+          undone_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          file_name: string
+          rows_in_file?: number
+          added?: number
+          updated?: number
+          unchanged?: number
+          total_amount?: number
+          undone_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          file_name?: string
+          rows_in_file?: number
+          added?: number
+          updated?: number
+          unchanged?: number
+          total_amount?: number
+          undone_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      ad_campaign_aliases: {
+        Row: {
+          workspace_id: string
+          alias: string
+          campaign_id: string
+        }
+        Insert: {
+          workspace_id: string
+          alias: string
+          campaign_id: string
+        }
+        Update: {
+          workspace_id?: string
+          alias?: string
+          campaign_id?: string
+        }
+        Relationships: []
+      }
+      ad_forecast_targets: {
+        Row: {
+          id: string
+          workspace_id: string
+          month: string
+          campaign_id: string | null
+          target_wins: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          workspace_id: string
+          month: string
+          campaign_id?: string | null
+          target_wins: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          workspace_id?: string
+          month?: string
+          campaign_id?: string | null
+          target_wins?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ad_fund_uploads: {
         Row: {
           amount: number
@@ -1437,6 +1680,9 @@ export type Database = {
       }
       leads: {
         Row: {
+          lead_date: string
+          ad_campaign_id: string | null
+          ad_campaign_manual: boolean
           whatsapp: string | null
           district: string | null
           locality: string | null
@@ -1482,6 +1728,9 @@ export type Database = {
           lead_link_id: string | null
         }
         Insert: {
+          lead_date?: string
+          ad_campaign_id?: string | null
+          ad_campaign_manual?: boolean
           whatsapp?: string | null
           district?: string | null
           locality?: string | null
@@ -1527,6 +1776,9 @@ export type Database = {
           lead_link_id?: string | null
         }
         Update: {
+          lead_date?: string
+          ad_campaign_id?: string | null
+          ad_campaign_manual?: boolean
           whatsapp?: string | null
           district?: string | null
           locality?: string | null
@@ -3003,6 +3255,7 @@ export type Database = {
       }
       workspace_members: {
         Row: {
+          can_view_ad_reports: boolean
           branch_id: string | null
           can_add_own_work: boolean
           is_active: boolean
@@ -3012,6 +3265,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          can_view_ad_reports?: boolean
           branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
@@ -3021,6 +3275,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          can_view_ad_reports?: boolean
           branch_id?: string | null
           can_add_own_work?: boolean
           is_active?: boolean
@@ -3523,6 +3778,24 @@ export type Database = {
       }
       receive_lead_link: {
         Args: { p_items: Json; p_link_id: string; p_via?: string }
+        Returns: Json
+      }
+      can_view_ad_reports: { Args: { ws: string }; Returns: boolean }
+      set_ad_lead_route: {
+        Args: { p_workspace_id: string; p_kind: string; p_origin_id: string; p_tab: string; p_campaign_id: string | null; p_clear?: boolean }
+        Returns: number
+      }
+      ad_lead_sources: {
+        Args: { p_workspace_id: string }
+        Returns: { kind: string; origin_id: string; tab: string; name: string; leads: number; routed: boolean; campaign_id: string | null; untagged: number; created_at: string }[]
+      }
+      import_ad_spend: {
+        Args: { p_workspace_id: string; p_file_name: string; p_rows: Json; p_gst_rate?: number; p_dry_run?: boolean }
+        Returns: Json
+      }
+      undo_ad_spend_import: { Args: { p_import_id: string }; Returns: number }
+      ad_report: {
+        Args: { p_workspace_id: string; p_from: string; p_to: string; p_campaign?: string | null; p_platform?: string | null; p_branch?: string | null; p_basis_months?: number; p_target?: number | null }
         Returns: Json
       }
       lead_origins: { Args: { p_workspace_id: string }; Returns: Json }
