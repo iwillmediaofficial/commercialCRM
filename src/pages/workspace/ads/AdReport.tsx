@@ -3,7 +3,7 @@
 // the Excel file and the PDF always agree.
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { supabase } from "../../../lib/supabase";
 import { useWorkspace } from "../../../lib/workspace";
 import { useBranches } from "../../../lib/branches";
@@ -38,6 +38,17 @@ const money = (v: number | null | undefined) => (v == null || !isFinite(v) ? "�
 // Short money for chart axes: keep one decimal when needed so ticks like ₹1.5k and ₹2k stay distinct.
 const trim = (x: number) => String(Number(x.toFixed(1)));
 const short = (v: number) => (v >= 100000 ? `₹${trim(v / 100000)}L` : v >= 1000 ? `₹${trim(v / 1000)}k` : `₹${Math.round(v)}`);
+// One section of the report shows at a time on screen; the PDF prints them all.
+const SECTIONS = [
+  ["spend", "Spend vs leads"],
+  ["outcomes", "Lead outcomes"],
+  ["rate", "Win rate"],
+  ["forecast", "Budget forecast"],
+  ["months", "Month by month"],
+  ["campaigns", "Campaigns"],
+] as const;
+type SectionKey = (typeof SECTIONS)[number][0];
+
 const sum = (rows: Totals[], k: keyof Totals) => rows.reduce((s, r) => s + n(r[k]), 0);
 
 export default function AdReport() {
@@ -45,6 +56,9 @@ export default function AdReport() {
   const { branches } = useBranches(workspace.id);
   const { campaigns } = useAdCampaigns(workspace.id);
   const today = todayIst();
+  const [params, setParams] = useSearchParams();
+  const section: SectionKey = SECTIONS.some(([k]) => k === params.get("section")) ? (params.get("section") as SectionKey) : "spend";
+  const show = (k: SectionKey) => (section === k ? "" : "hidden print:block");
   const [view, setView] = useState<"monthly" | "yearly">("monthly");
   const [fromM, setFromM] = useState(addMonthsIso(today, -5).slice(0, 7));
   const [toM, setToM] = useState(today.slice(0, 7));
@@ -325,25 +339,39 @@ export default function AdReport() {
         </div>
       )}
 
-      {tot.leads === 0 && tot.spend === 0 ? (
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 print:hidden" role="tablist" aria-label="Report sections">
+        {SECTIONS.map(([k, l]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={section === k}
+            onClick={() => setParams((p) => { p.set("section", k); return p; }, { replace: true })}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${section === k ? "border-brand-700 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {tot.leads === 0 && tot.spend === 0 && ["spend", "outcomes", "rate"].includes(section) ? (
         <Alert tone="info">
           No ad spend or ad leads in these months yet.{" "}
           {isAdmin && <>Add your campaigns and set your lead sources on <Link className="underline" to={`/w/${workspace.slug}/ad-campaigns`}>Ad campaigns</Link>.</>}
         </Alert>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
-          <section className="break-inside-avoid">
+        <div className="space-y-5">
+          <section className={`break-inside-avoid ${show("spend")}`}>
             <h3 className="text-sm font-semibold text-slate-800">Ad spend vs leads</h3>
             <p className="mb-1 text-xs text-slate-500">Spend{withGst ? " with GST" : ""} per month, and the leads it brought</p>
-            <BarChart bars={spendBars} height={150} format={short} ariaLabel="Ad spend by month" />
-            <BarChart bars={leadBars} height={140} ariaLabel="Leads by month" />
+            <BarChart bars={spendBars} height={220} format={short} ariaLabel="Ad spend by month" />
+            <BarChart bars={leadBars} height={200} ariaLabel="Leads by month" />
           </section>
-          <section className="break-inside-avoid">
+          <section className={`break-inside-avoid ${show("outcomes")}`}>
             <h3 className="text-sm font-semibold text-slate-800">Lead outcomes by month the lead came in</h3>
             <p className="mb-1 text-xs text-slate-500">Won, lost and still open, for the leads that arrived that month</p>
             <BarChart
               bars={outcomeBars}
-              height={290}
+              height={360}
               ariaLabel="Lead outcomes by month"
               legend={[
                 { label: "Won", color: COLORS.won },
@@ -353,18 +381,18 @@ export default function AdReport() {
               ]}
             />
           </section>
-          <section className="break-inside-avoid">
+          <section className={`break-inside-avoid ${show("rate")}`}>
             <h3 className="text-sm font-semibold text-slate-800">Lead-to-won rate</h3>
             <p className="mb-1 text-xs text-slate-500">Won ÷ leads for each month</p>
             <BarChart
               bars={rateBars}
-              height={230}
+              height={320}
               format={(v) => `${Math.round(v)}%`}
               refLine={rate != null ? { value: rate * 100, label: `Overall ${pct(rate, 2)}` } : undefined}
               ariaLabel="Lead-to-won rate by month"
             />
           </section>
-          <section className="break-inside-avoid">
+          <section className={`break-inside-avoid ${show("forecast")}`}>
             <h3 className="text-sm font-semibold text-slate-800">{fc ? `${monthLabel(fc.month)} ad budget forecast` : "Budget forecast"}</h3>
             {fc && (
               <>
@@ -390,7 +418,7 @@ export default function AdReport() {
                   <Alert tone="info">Not enough data yet. The forecast needs at least 50 leads, 5 wins and some spend in those months.</Alert>
                 ) : (
                   <>
-                    <BarChart bars={fcBars} height={200} format={short} ariaLabel="Budget forecast" />
+                    <BarChart bars={fcBars} height={280} format={short} ariaLabel="Budget forecast" />
                     {(() => {
                       const b = scen.find((s) => s.name === "Baseline");
                       return b ? (
@@ -411,7 +439,7 @@ export default function AdReport() {
         </div>
       )}
 
-      <section className="break-inside-avoid">
+      <section className={`break-inside-avoid ${show("months")}`}>
         <h3 className="mb-1 text-sm font-semibold text-slate-800">Month by month</h3>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
@@ -467,8 +495,15 @@ export default function AdReport() {
         </p>
       </section>
 
-      {!campaign && campRows.length > 0 && (
-        <section className="break-inside-avoid">
+      {campaign || campRows.length === 0 ? (
+        <section className={show("campaigns")}>
+          <h3 className="mb-1 text-sm font-semibold text-slate-800">Campaigns compared</h3>
+          <Alert tone="info">
+            {campaign ? <>Showing one campaign. <button className="underline" onClick={() => setCampaign("")}>Show all ads</button> to compare campaigns.</> : "No campaigns with spend or leads in these months."}
+          </Alert>
+        </section>
+      ) : (
+        <section className={`break-inside-avoid ${show("campaigns")}`}>
           <h3 className="mb-1 text-sm font-semibold text-slate-800">Campaigns compared</h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
