@@ -8,6 +8,8 @@ import { downloadCsv } from "../../../lib/format";
 import { Alert, Badge, Button, Card, Empty, Select, Spinner } from "../../../components/ui";
 import { SOURCES } from "./leadShared";
 import { LogoLoader } from "../../../components/Loader";
+import CampaignField from "../ads/CampaignField";
+import { setSourceCampaign } from "../ads/adShared";
 import { MAX_ROWS, ROLES, buildRows, checkRows, guessRole, phoneKey, readFile, type Role, type Sheet } from "./leadImportParse";
 
 type Batch = Tables<"lead_imports">;
@@ -26,6 +28,7 @@ export default function LeadImport() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [source, setSource] = useState("Meta Ads");
+  const [adCampaign, setAdCampaign] = useState("");
   const [assign, setAssign] = useState<Assign>("rotation");
   const [assignee, setAssignee] = useState("");
   const [existing, setExisting] = useState<{ phones: Set<string>; emails: Set<string> } | null>(null);
@@ -150,6 +153,9 @@ export default function LeadImport() {
       setProgress(null);
       return setError(e1?.message ?? "Couldn't start the import.");
     }
+    // Tag the batch with its ad campaign before the leads go in, so each lead gets it.
+    const campErr = await setSourceCampaign(workspace.id, "import", id, adCampaign);
+    if (campErr) setError(`The campaign wasn't set (${campErr}). Set it later on Ad campaigns › Lead sources.`);
     let imported = 0;
     const skipped: Skipped[] = [];
     for (let i = 0; i < send.length; i += CHUNK) {
@@ -390,6 +396,9 @@ export default function LeadImport() {
                 <Select value={source} onChange={(e) => setSource(e.target.value)}>
                   {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </Select>
+              </div>
+              <div className="max-w-md">
+                <CampaignField workspaceId={workspace.id} value={adCampaign} onChange={setAdCampaign} />
               </div>
               <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
                 Imported leads don't get the automatic first-call deadline and aren't passed on, so a big file won't make your team overdue or trigger the Stuck lock. They wait under Follow-ups, Not contacted yet. Each person gets one alert with how many leads they got.

@@ -279,6 +279,11 @@ export default function Reports() {
             </button>
           </div>
         )}
+        {hasModule("leads") && (
+          <Link to={`/w/${workspace.slug}/ad-report`} className="block rounded-md px-2 py-1.5 text-sm font-medium text-brand-700 hover:bg-slate-100">
+            Ad spend vs leads ›
+          </Link>
+        )}
         <p className="hidden px-2 text-xs text-slate-500 lg:block">Customer ledgers are on Payments › Customer balances.</p>
       </nav>
       {accountant ? (

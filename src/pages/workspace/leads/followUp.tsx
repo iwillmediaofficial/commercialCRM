@@ -3,7 +3,7 @@ import { Alert, Button, Field, Input, Modal, Select } from "../../../components/
 
 // Follow-up helpers shared by the lead window, the board and the Follow-ups page.
 
-export const LOST_REASONS = ["Not interested", "Budget too low", "Chose a competitor", "Not reachable", "Other"];
+export const LOST_REASONS = ["Not interested", "Budget too low", "Chose a competitor", "Not reachable", "Junk / fake lead", "Other"];
 
 // Value for <input type="datetime-local"> in the browser's time, and back.
 export function toLocalInput(iso: string | null | undefined) {

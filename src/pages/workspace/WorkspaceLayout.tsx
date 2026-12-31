@@ -140,6 +140,14 @@ export default function WorkspaceLayout() {
     );
   }, [workspaceId, hasLeads, hasWork, hasWhatsApp, pathname, me]);
 
+  // Staff with the "Can see ad report" switch get the Ad spend vs leads report.
+  const [adReportForStaff, setAdReportForStaff] = useState(false);
+  const isAdminNow = ctx?.isAdmin;
+  useEffect(() => {
+    if (!workspaceId || !hasLeads || isAdminNow) return setAdReportForStaff(false);
+    supabase.rpc("can_view_ad_reports", { ws: workspaceId }).then(({ data }) => setAdReportForStaff(data === true));
+  }, [workspaceId, hasLeads, isAdminNow]);
+
   if (missing) return <Navigate to="/" replace />;
   if (!ctx) return <Spinner />;
 
@@ -162,6 +170,8 @@ export default function WorkspaceLayout() {
         ctx.hasModule("leads") && admin && { to: "lead-links", label: "Lead links", icon: "link" },
         ctx.hasModule("leads") && admin && { to: "lead-assignment", label: "Lead assignment", icon: "swap" },
         ctx.hasModule("leads") && admin && { to: "response-times", label: "Response times", icon: "time" },
+        ctx.hasModule("leads") && admin && { to: "ad-campaigns", label: "Ad campaigns", icon: "megaphone" },
+        ctx.hasModule("leads") && (admin || adReportForStaff) && { to: "ad-report", label: "Ad spend vs leads", icon: "chart" },
         { to: "clients", label: "Clients", icon: "clients" },
       ],
     },

@@ -42,6 +42,7 @@ const KIND_STYLE: Record<string, { dot: string; label: string }> = {
   follow_up: { dot: "bg-slate-300", label: "" },
   converted: { dot: "bg-green-600", label: "" },
   answers: { dot: "bg-violet-400", label: "" },
+  campaign: { dot: "bg-teal-400", label: "" },
 };
 
 export function dateTime(iso: string) {
@@ -90,6 +91,8 @@ function describe(a: Activity, people: Person[], forms: Record<string, { title: 
     }
     case "converted":
       return "Became a client";
+    case "campaign":
+      return a.body || "Campaign changed";
     case "answers":
       return describeAnswerChange(parseAnswers(d.from as never), parseAnswers(d.to as never), questions);
     default:

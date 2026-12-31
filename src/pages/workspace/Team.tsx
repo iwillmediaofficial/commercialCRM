@@ -115,7 +115,7 @@ export default function Team() {
     load();
   }
 
-  async function updateMember(m: Member, change: { is_active?: boolean; role?: MemberRole; can_add_own_work?: boolean; branch_id?: string | null }) {
+  async function updateMember(m: Member, change: { is_active?: boolean; role?: MemberRole; can_add_own_work?: boolean; can_view_ad_reports?: boolean; branch_id?: string | null }) {
     setError("");
     const { error } = await supabase
       .from("workspace_members")
@@ -258,6 +258,19 @@ export default function Team() {
                           onChange={(e) => updateMember(m, { can_add_own_work: e.target.checked })}
                         />
                         Can add own work
+                      </label>
+                    )}
+                    {m.role === "staff" && hasModule("leads") && (
+                      <label
+                        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm ring-1 ring-slate-200"
+                        title="Lets this person see the Ad spend vs leads report (spend, cost per lead, wins). They can't change anything there."
+                      >
+                        <input
+                          type="checkbox"
+                          checked={m.can_view_ad_reports}
+                          onChange={(e) => updateMember(m, { can_view_ad_reports: e.target.checked })}
+                        />
+                        Can see ad report
                       </label>
                     )}
                     <Button variant="secondary" onClick={() => issue("reset", m)}>Reset PIN</Button>

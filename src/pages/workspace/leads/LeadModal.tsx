@@ -10,6 +10,7 @@ import { SOURCES, STAGES, answerText, humanize, type FormField, type Stage } fro
 import LeadTimeline, { ago } from "./LeadTimeline";
 import { useContactLog } from "./ContactPrompt";
 import { LOST_REASONS, fromLocalInput, telLink, toLocalInput, waLink } from "./followUp";
+import { useAdCampaigns } from "../ads/adShared";
 
 export type Lead = Tables<"leads">;
 
@@ -44,7 +45,9 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
     lost_pick: lead?.lost_reason ? (LOST_REASONS.includes(lead.lost_reason) ? lead.lost_reason : "Other") : "",
     lost_other: lead?.lost_reason && !LOST_REASONS.includes(lead.lost_reason) ? lead.lost_reason : "",
     first_remark: "",
+    ad_campaign_id: lead?.ad_campaign_id ?? "",
   });
+  const { campaigns } = useAdCampaigns(workspace.id);
   const [extra, setExtra] = useState(() => extraFrom(lead));
   const [ownTab, setOwnTab] = useState<"details" | "timeline">("details");
   const tab = tabProp ?? ownTab;
@@ -98,6 +101,7 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
       assigned_to: v.assigned_to || null,
       follow_up_at: fromLocalInput(v.follow_up_at),
       lost_reason: lostReason,
+      ...(lead && lead.ad_campaign_id === (v.ad_campaign_id || null) ? {} : { ad_campaign_id: v.ad_campaign_id || null }),
       ...extraRow(extra),
     };
     setBusy(true);
@@ -226,6 +230,19 @@ export default function LeadModal({ lead, people, me, formFields, onClose, onSav
               {sources.map((s) => <option key={s}>{s}</option>)}
             </Select>
           </Field>
+          {campaigns.length > 0 && (
+            <Field
+              label="Ad campaign"
+              hint={lead && !isAdmin ? "Only owners and admins can change this." : "Which of your ads brought this lead. Used by the ad spend report."}
+            >
+              <Select value={v.ad_campaign_id} onChange={set("ad_campaign_id")} disabled={!!lead && !isAdmin}>
+                <option value="">Not from ads</option>
+                {campaigns.filter((c) => c.is_active || c.id === v.ad_campaign_id).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Stage">
             <Select value={v.stage} onChange={set("stage")}>
               {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}

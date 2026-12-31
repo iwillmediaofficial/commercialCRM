@@ -11,6 +11,8 @@ import { Alert, Badge, Button, Card, Empty, Field, Input, Modal, Select, Spinner
 import { SOURCES } from "./leadShared";
 import { ROLES, guessRole, norm, prettyHeader, type Role } from "./leadImportParse";
 import { sheetTabsFor } from "./leadOrigins";
+import CampaignField from "../ads/CampaignField";
+import { setSourceCampaign } from "../ads/adShared";
 import type { Person } from "../../../lib/members";
 
 type LeadLink = Tables<"lead_links">;
@@ -950,6 +952,7 @@ function LinkModal({ link, workspaceId, people, onClose, onSaved }: {
   const [assign, setAssign] = useState<Assign>((link?.assign_mode as Assign) ?? "rotation");
   const [assignee, setAssignee] = useState(link?.assignee ?? "");
   const [rotationCount, setRotationCount] = useState<number | null>(null);
+  const [adCampaign, setAdCampaign] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -973,8 +976,12 @@ function LinkModal({ link, workspaceId, people, onClose, onSaved }: {
     const res = link
       ? await supabase.from("lead_links").update(values).eq("id", link.id).select("*").single()
       : await supabase.from("lead_links").insert({ ...values, workspace_id: workspaceId }).select("*").single();
+    if (res.error || !res.data) {
+      setSaving(false);
+      return setError(res.error?.message ?? "Couldn't save.");
+    }
+    if (!link) await setSourceCampaign(workspaceId, "link", res.data.id, adCampaign);
     setSaving(false);
-    if (res.error || !res.data) return setError(res.error?.message ?? "Couldn't save.");
     onSaved(res.data, !link);
   }
 
@@ -1024,6 +1031,7 @@ function LinkModal({ link, workspaceId, people, onClose, onSaved }: {
             {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
           </Select>
         </Field>
+        {!link && <CampaignField workspaceId={workspaceId} value={adCampaign} onChange={setAdCampaign} />}
         <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
           Leads from this link are live leads: the person who gets one has your first-call time limit to contact it, the same as a lead from your own form.
         </p>
