@@ -1,7 +1,7 @@
 // Small hand-made SVG bar charts for the ad report. One y-axis per chart,
 // thin rounded bars anchored to the baseline, a 2px gap between stacked
 // segments, values as selective labels, and a hover tooltip on every bar.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const COLORS = {
   spend: "#257de0",
@@ -40,7 +40,19 @@ export function BarChart({
   ariaLabel: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640;
+  // Draw at the real width of the box, so text and bars keep their size on wide screens.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width);
+      if (w > 0) setW(Math.max(320, w));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const H = height;
   const left = 52;
   const right = 8;
@@ -57,7 +69,7 @@ export function BarChart({
   const showLabels = bars.length <= 14;
 
   return (
-    <div className="relative">
+    <div className="relative" ref={boxRef}>
       {legend && legend.length > 1 && (
         <div className="mb-1 flex flex-wrap gap-3 text-xs text-slate-600">
           {legend.map((l) => (
