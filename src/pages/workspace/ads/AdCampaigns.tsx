@@ -317,7 +317,7 @@ function SourcesTab({ campaigns }: { campaigns: Campaign[] }) {
                     <td className="py-2 pr-2 text-right">{s.leads}</td>
                     <td className="py-2 pr-2">
                       <Select
-                        className="w-auto min-w-[220px]"
+                        className="w-auto! min-w-[220px]"
                         value={valueOf(s)}
                         disabled={!canWrite || busy === key || campaigns.length === 0}
                         onChange={(e) => choose(s, e.target.value)}
@@ -384,8 +384,8 @@ function SpendTab({ campaigns }: { campaigns: Campaign[] }) {
         Enter the amount spent as Ads Manager shows it (before GST), for a day or a whole month. Or import the Ads Manager file on the Import from Meta tab.
       </p>
       <div className="mb-3 flex flex-wrap gap-2">
-        <Input type="month" className="w-auto" value={month} max={todayIst().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
-        <Select className="w-auto" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-label="Campaign">
+        <Input type="month" className="w-auto!" value={month} max={todayIst().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+        <Select className="w-auto!" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-label="Campaign">
           <option value="">All campaigns</option>
           {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
@@ -723,7 +723,7 @@ function ImportTab({ campaigns, reloadCampaigns }: { campaigns: Campaign[]; relo
                       <td className="py-1.5 pr-2 text-right">{inr(parsed.rows.filter((r) => r.campaign === n).reduce((s, r) => s + r.amount, 0))}</td>
                       <td className="py-1.5 pr-2">
                         <Select
-                          className="w-auto min-w-[200px]"
+                          className="w-auto! min-w-[200px]"
                           value={map[n] ?? ""}
                           onChange={(e) => {
                             if (e.target.value === "__new") return setCreating(n);

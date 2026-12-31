@@ -519,33 +519,33 @@ export default function AdReport() {
         }
       >
         <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-          <Select className="w-auto" value={view} onChange={(e) => setView(e.target.value as "monthly" | "yearly")} aria-label="View">
+          <Select className="w-auto!" value={view} onChange={(e) => setView(e.target.value as "monthly" | "yearly")} aria-label="View">
             <option value="monthly">Monthly</option>
             <option value="yearly">Yearly</option>
           </Select>
           {view === "monthly" ? (
             <>
-              <Input type="month" className="w-auto" value={fromM} max={today.slice(0, 7)} onChange={(e) => e.target.value && setFromM(e.target.value)} aria-label="From month" />
+              <Input type="month" className="w-auto!" value={fromM} max={today.slice(0, 7)} onChange={(e) => e.target.value && setFromM(e.target.value)} aria-label="From month" />
               <span className="text-sm text-slate-500">to</span>
-              <Input type="month" className="w-auto" value={toM} max={today.slice(0, 7)} onChange={(e) => e.target.value && setToM(e.target.value)} aria-label="To month" />
+              <Input type="month" className="w-auto!" value={toM} max={today.slice(0, 7)} onChange={(e) => e.target.value && setToM(e.target.value)} aria-label="To month" />
             </>
           ) : (
-            <Select className="w-auto" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">
+            <Select className="w-auto!" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">
               {fyOptions.map((f) => (
                 <option key={f} value={f}>FY {f.slice(0, 4)}-{String(Number(f.slice(2, 4)) + 1).padStart(2, "0")} (Apr–Mar)</option>
               ))}
             </Select>
           )}
-          <Select className="w-auto" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-label="Campaign">
+          <Select className="w-auto!" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-label="Campaign">
             <option value="">All ads</option>
             {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (off)"}</option>)}
           </Select>
-          <Select className="w-auto" value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="Platform">
+          <Select className="w-auto!" value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="Platform">
             <option value="">All platforms</option>
             {PLATFORMS.map(([k, l]) => <option key={k} value={k}>{l.split(" ")[0]}</option>)}
           </Select>
           {branches.length > 1 && (
-            <Select className="w-auto" value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
+            <Select className="w-auto!" value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
               <option value="">All branches</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>
